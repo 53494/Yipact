@@ -1,0 +1,33 @@
+# Local configuration and credentials
+config.local.toml
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Node and deployment outputs
+node_modules/
+dist/
+.wrangler/
+.sites-checkout/
+.sites-runtime/
+
+# Local feedback, review material and generated artifacts
+/data/
+/docs/feedback-review-*/
+/docs/项目交接.md
+.playwright-cli/
+output/
+*.log

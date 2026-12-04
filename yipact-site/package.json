@@ -1,0 +1,20 @@
+{
+  "name": "yipact-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "markdown-it": "^14.3.3",
+    "saxes": "6.0.0",
+    "unpdf": "^2.2.3"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.10",
+    "drizzle-orm": "0.45.2",
+    "esbuild": "0.25.12"
+  }
+}

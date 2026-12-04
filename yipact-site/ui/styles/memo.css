@@ -1,0 +1,407 @@
+/* ==========================================================================
+   译拍即合 Yipact v2 — Zhihu-Inspired Real-Time Markdown Memo Editor
+   ========================================================================== */
+
+.memo-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-canvas);
+  position: relative;
+}
+
+/* Top Memo Bar (Title, Save State, AI Assist, Export) */
+.memo-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+
+.memo-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.memo-pane-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.memo-pane-title svg {
+  width: 15px;
+  height: 15px;
+  color: var(--g-green);
+  flex-shrink: 0;
+}
+
+.memo-save-status {
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.memo-save-status.is-saving {
+  color: var(--g-blue);
+}
+
+.memo-save-status.is-saved {
+  color: var(--g-green-deep);
+}
+
+.memo-save-status.is-error {
+  color: var(--g-red);
+}
+
+.memo-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.memo-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--g-blue-tint);
+  color: var(--g-blue-deep);
+  border: 1px solid var(--g-blue-border);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--dur-fast), transform var(--dur-fast) var(--ease-spring);
+}
+
+.memo-ai-btn:hover:not(:disabled) {
+  background: var(--g-blue-tint-hover);
+}
+
+.memo-ai-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.memo-ai-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.memo-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
+}
+
+.memo-export-btn:hover:not(:disabled) {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+}
+
+.memo-export-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.memo-export-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+/* Zhihu-Inspired Compact Format Toolbar */
+.memo-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  flex-shrink: 0;
+}
+
+.memo-tools-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.memo-tool-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-hairline);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.memo-tool-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background var(--dur-fast), color var(--dur-fast), transform var(--dur-fast);
+}
+
+.memo-tool-btn:hover:not(:disabled) {
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+.memo-tool-btn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+/* Zhihu Signature Active Blue Highlight */
+.memo-tool-btn.is-active {
+  background: var(--g-blue-tint-soft);
+  color: var(--g-blue);
+}
+
+.memo-wysiwyg mark.memo-highlight {
+  background: var(--memo-highlight-bg);
+  color: var(--memo-highlight-ink);
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.memo-tool-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.memo-clear {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.memo-clear:hover:not(:disabled),
+.memo-clear:focus-visible:not(:disabled) {
+  color: var(--g-red-deep);
+  background: var(--g-red-tint);
+}
+
+.memo-clear:disabled {
+  opacity: .4;
+}
+
+/* Editor Canvas Area */
+.memo-editor-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+}
+
+/* Real-time Rendered WYSIWYG Canvas (Zhihu Clean Typography) */
+.memo-wysiwyg {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 24px;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.72;
+  color: var(--ink-primary);
+  word-break: break-word;
+}
+
+.memo-wysiwyg:empty::before,
+.memo-wysiwyg.is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--ink-tertiary);
+  pointer-events: none;
+  display: block;
+}
+
+.memo-wysiwyg h1 {
+  margin: 0.45em 0 0.35em;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.memo-wysiwyg h2 {
+  margin: 0.55em 0 0.3em;
+  font-size: 16.5px;
+  font-weight: 680;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary);
+}
+
+.memo-wysiwyg h3 {
+  margin: 0.5em 0 0.25em;
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.memo-wysiwyg p {
+  margin: 0 0 0.45em;
+}
+
+.memo-wysiwyg p:last-child {
+  margin-bottom: 0;
+}
+
+.memo-wysiwyg strong,
+.memo-wysiwyg b {
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.memo-wysiwyg em,
+.memo-wysiwyg i {
+  font-style: italic;
+}
+
+.memo-wysiwyg ul,
+.memo-wysiwyg ol {
+  margin: 0.3em 0 0.55em;
+  padding-inline-start: 20px;
+}
+
+.memo-wysiwyg li {
+  margin: 0.18em 0;
+}
+
+.memo-wysiwyg blockquote {
+  margin: 0.45em 0;
+  padding: 6px 12px;
+  border-inline-start: 3px solid var(--g-blue);
+  background: var(--bg-subtle);
+  border-radius: 0 8px 8px 0;
+  color: var(--ink-secondary);
+}
+
+.memo-wysiwyg hr {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 12px 0;
+}
+
+.memo-wysiwyg code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg-surface);
+  color: var(--g-blue-deep);
+}
+
+.memo-wysiwyg pre {
+  margin: 0.5em 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.memo-wysiwyg pre code {
+  padding: 0;
+  background: transparent;
+  color: var(--ink-primary);
+}
+
+/* Floating Dropdown Menus (Heading Picker & Export Menu) */
+.memo-menu-popover {
+  position: fixed;
+  z-index: var(--z-popover);
+  min-width: 162px;
+  padding: 5px;
+  border-radius: 13px;
+  background: var(--bg-glass-strong);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-lg);
+  animation: pillPop 180ms var(--ease-spring) both;
+}
+
+.memo-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  text-align: start;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+
+.memo-menu-item:hover {
+  background: var(--bg-surface);
+}
+
+.memo-menu-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.memo-menu-item-left svg {
+  width: 14px;
+  height: 14px;
+  color: var(--g-blue);
+  flex-shrink: 0;
+}
+
+.memo-menu-ext {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-tertiary);
+}
