@@ -1,8 +1,10 @@
 (function () {
   const section = document.querySelector('.opening.read-between');
   const quote = section?.querySelector('.quote-text');
+  const stage = section?.querySelector('.rb-stage');
   const cards = Array.from(section?.querySelectorAll('.explain-card') || []);
   if (!section || !quote) return;
+  const isTermsRipple = section.classList.contains('terms-ripple');
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const progressLine = document.querySelector('.reading-progress');
@@ -12,6 +14,7 @@
   let origins = [];
   let frameId = 0;
   let destroyed = false;
+  let introObserver = null;
 
   function makeGlyph(character) {
     const glyph = document.createElement('span');
@@ -68,9 +71,13 @@
       glyph.style.transform = 'none';
       glyph.style.opacity = '1';
     });
+    const stageRect = stage.getBoundingClientRect();
     origins = glyphs.map(glyph => {
       const rect = glyph.getBoundingClientRect();
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      return {
+        x: rect.left - stageRect.left + rect.width / 2,
+        y: rect.top - stageRect.top + rect.height / 2
+      };
     });
   }
 
@@ -85,25 +92,29 @@
 
   function spreadGlyphs(progress) {
     if (reducedMotion.matches || !origins.length) return;
-    const raw = clamp((progress - .08) / .5);
-    const eased = smooth(raw);
-    const spread = eased * raw;
-    const radiusX = Math.min(window.innerWidth * .47, 690);
-    const radiusY = Math.min(window.innerHeight * .4, 405);
-    const centerX = window.innerWidth / 2;
-    const centerY = window.innerHeight / 2;
+    const raw = clamp((progress - (isTermsRipple ? .06 : .08)) / (isTermsRipple ? .42 : .5));
+    const spread = isTermsRipple ? smooth(raw) : smooth(raw) * raw;
+    const stageRect = stage.getBoundingClientRect();
+    const circleRadius = Math.min(stageRect.width * .32, stageRect.height * .39, 410);
+    const radiusX = isTermsRipple ? circleRadius : Math.min(stageRect.width * .47, 690);
+    const radiusY = isTermsRipple ? circleRadius : Math.min(window.innerHeight * .4, 405);
+    const centerX = stageRect.width / 2;
+    const centerY = stageRect.height / 2;
+    const focusFade = isTermsRipple ? smooth((progress - .5) / .22) : 0;
 
     glyphs.forEach((glyph, index) => {
-      const angle = -Math.PI * .62 + (index / Math.max(1, glyphs.length - 1)) * Math.PI * 2;
+      const angle = (isTermsRipple ? -Math.PI / 2 : -Math.PI * .62) + (index / Math.max(1, isTermsRipple ? glyphs.length : glyphs.length - 1)) * Math.PI * 2;
       const targetX = centerX + Math.cos(angle) * radiusX;
       const targetY = centerY + Math.sin(angle) * radiusY;
       const dx = (targetX - origins[index].x) * spread;
       const dy = (targetY - origins[index].y) * spread;
       const scaleX = 1 + Math.sin(angle * 2.7 + raw * 3) * spread * .34;
       const scaleY = 1 - Math.cos(angle * 2.1 - raw * 2) * spread * .18;
-      const rotation = Math.sin(angle * 3.2) * spread * 17;
+      const rotation = isTermsRipple
+        ? (angle + Math.PI / 2) * 180 / Math.PI * spread
+        : Math.sin(angle * 3.2) * spread * 17;
       glyph.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(${rotation.toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
-      glyph.style.opacity = String(1 - raw * .82);
+      glyph.style.opacity = String(Math.max(.08, 1 - raw * (isTermsRipple ? .68 : .82) - focusFade * .22));
       glyph.style.setProperty('--ghost-x', `${(-Math.cos(angle) * spread * 13).toFixed(1)}px`);
       glyph.style.setProperty('--ghost-y', `${(-Math.sin(angle) * spread * 10).toFixed(1)}px`);
     });
@@ -134,16 +145,19 @@
       const rect = section.getBoundingClientRect();
       const travel = Math.max(1, rect.height - window.innerHeight);
       const progress = clamp(-rect.top / travel);
-      const focusProgress = smooth((progress - .42) / .3);
-      const cardsProgress = smooth((progress - .58) / .4);
+      const focusProgress = smooth((progress - (isTermsRipple ? .5 : .42)) / (isTermsRipple ? .2 : .3));
+      const cardsProgress = smooth((progress - (isTermsRipple ? .68 : .58)) / (isTermsRipple ? .28 : .4));
       const orbitProgress = smooth((progress - .13) / .35);
       const orbitFade = 1 - smooth((progress - .78) / .18);
+      const termNoteOpacity = 1 - smooth((progress - .12) / .2);
       section.style.setProperty('--focus-progress', focusProgress.toFixed(4));
       section.style.setProperty('--cards-progress', cardsProgress.toFixed(4));
       section.style.setProperty('--orbit-progress', orbitProgress.toFixed(4));
       section.style.setProperty('--orbit-fade', orbitFade.toFixed(4));
+      section.style.setProperty('--term-note-opacity', termNoteOpacity.toFixed(4));
       cards.forEach((card, index) => {
-        const cardProgress = smooth((progress - (.57 + index * .105)) / .17);
+        const cardStart = isTermsRipple ? .67 + index * .075 : .57 + index * .105;
+        const cardProgress = smooth((progress - cardStart) / (isTermsRipple ? .19 : .17));
         card.style.setProperty('--card-progress', cardProgress.toFixed(4));
       });
       spreadGlyphs(progress);
@@ -152,6 +166,7 @@
       section.style.setProperty('--cards-progress', '1');
       section.style.setProperty('--orbit-progress', '1');
       section.style.setProperty('--orbit-fade', '.35');
+      section.style.setProperty('--term-note-opacity', '1');
       cards.forEach(card => card.style.setProperty('--card-progress', '1'));
     }
     updateNavigation();
@@ -168,6 +183,7 @@
 
   function cleanup() {
     destroyed = true;
+    introObserver?.disconnect();
     if (frameId) cancelAnimationFrame(frameId);
     window.removeEventListener('scroll', schedule);
     window.removeEventListener('resize', remeasure);
@@ -175,6 +191,16 @@
   }
 
   if (!reducedMotion.matches) wrapQuote();
+  if (!reducedMotion.matches && 'IntersectionObserver' in window) {
+    introObserver = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      section.classList.add('is-intro-visible');
+      introObserver.disconnect();
+    }, { threshold: .35 });
+    introObserver.observe(section.querySelector('.ripple-kicker'));
+  } else {
+    section.classList.add('is-intro-visible');
+  }
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', remeasure, { passive: true });
   window.visualViewport?.addEventListener('resize', remeasure, { passive: true });
@@ -188,11 +214,10 @@
 (function () {
   const chapters = [
     ['#hero-intro', '首幕', true],
-    ['#opening', '话外音', false],
-    ['#cases-a', '询价与下单', false],
-    ['#terms', '账期', true],
-    ['#cases-b', '交付与回款', false],
-    ['#memo', '纪要', false]
+    ['#opening', '实机演示', false],
+    ['#capabilities', '账期解读', false],
+    ['.memo-section', '会谈纪要', false],
+    ['.final-cta', '进入工作台', false]
   ].map(([selector, label, dark]) => ({ element: document.querySelector(selector), label, dark }));
   if (chapters.some(chapter => !chapter.element)) return;
 
