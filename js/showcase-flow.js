@@ -95,11 +95,12 @@
     const raw = clamp((progress - (isTermsRipple ? .06 : .08)) / (isTermsRipple ? .42 : .5));
     const spread = isTermsRipple ? smooth(raw) : smooth(raw) * raw;
     const stageRect = stage.getBoundingClientRect();
+    const isCompact = isTermsRipple && window.matchMedia('(max-width: 820px)').matches;
     const circleRadius = Math.min(stageRect.width * .32, stageRect.height * .39, 410);
-    const radiusX = isTermsRipple ? circleRadius : Math.min(stageRect.width * .47, 690);
-    const radiusY = isTermsRipple ? circleRadius : Math.min(window.innerHeight * .4, 405);
+    const radiusX = isCompact ? stageRect.width * .43 : isTermsRipple ? circleRadius : Math.min(stageRect.width * .47, 690);
+    const radiusY = isCompact ? Math.min(stageRect.height * .2, 145) : isTermsRipple ? circleRadius : Math.min(window.innerHeight * .4, 405);
     const centerX = stageRect.width / 2;
-    const centerY = stageRect.height / 2;
+    const centerY = isCompact ? stageRect.height * .34 : stageRect.height / 2;
     const focusFade = isTermsRipple ? smooth((progress - .5) / .22) : 0;
 
     glyphs.forEach((glyph, index) => {
