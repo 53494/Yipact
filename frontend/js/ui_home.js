@@ -11,6 +11,7 @@ import {
 } from "./api.js";
 import { createLocaleBindings, t } from "./i18n.js";
 import { brandMarkSvg, el, icon } from "./icons.js";
+import { createUsageExample } from "./ui_example.js";
 import {
   addDocumentToMeeting,
   copyToClipboard,
@@ -157,32 +158,250 @@ export function createHomeController({
   onLeaveToHome,
   showToast,
 }) {
-  /* ---------- Build Static Home DOM Structure ---------- */
+  /* ---------- Build Workspace Home & Navigation ---------- */
   const labels = createLocaleBindings();
-  const homeTopbar = el("header", "home-topbar");
-  homeTopbar.append(buildBrandLockup());
-
-  const homeTopActions = el("div", "topbar-actions");
+  let activeHomeSection = "workspace";
+  let refreshUsageExample = null;
+  const walkthroughStorageKey = "yipact_workspace_walkthrough_complete_v1";
+  let walkthroughComplete = false;
+  try { walkthroughComplete = localStorage.getItem(walkthroughStorageKey) === "1"; } catch {}
+  let walkthroughGateActive = !walkthroughComplete;
   const homeLangSwitcher = createLanguageButton({ showToast });
+  const navButtons = new Map();
+  const homePages = new Map();
 
+  const workspaceShell = el("div", "workspace-shell");
+  const workspaceSidebar = el("aside", "workspace-sidebar");
+  const sidebarBrand = el("div", "workspace-sidebar-brand");
+  sidebarBrand.append(buildBrandLockup());
+  const workspaceLabel = el("div", "workspace-sidebar-label");
+  workspaceLabel.append(labels.text("workspace.label"));
+  const workspaceNav = el("nav", "workspace-sidebar-nav");
+  labels.bind(workspaceNav, "ariaLabel", "workspace.navLabel");
+
+  const navConfig = [
+    { id: "workspace", key: "workspace.nav.home", iconName: "videoPlus" },
+    { id: "recent", key: "workspace.nav.recent", iconName: "messageSquare" },
+    { id: "example", key: "workspace.nav.example", iconName: "sparkles" },
+  ];
+  let closeUsageExample = null;
+  let walkthroughGate = null;
+  let walkthroughDimmer = null;
+  let walkthroughCallout = null;
+  function positionWalkthroughGate() {
+    if (!walkthroughGateActive || !walkthroughGate || !navButtons.get("example")) return;
+    const rect = navButtons.get("example").getBoundingClientRect();
+    walkthroughGate.style.setProperty("--spot-x", `${rect.left + rect.width / 2}px`);
+    walkthroughGate.style.setProperty("--spot-y", `${rect.top + rect.height / 2}px`);
+    walkthroughGate.style.setProperty("--spot-rx", `${rect.width / 2 + 12}px`);
+    walkthroughGate.style.setProperty("--spot-ry", `${rect.height / 2 + 9}px`);
+    const calloutWidth = Math.min(300, window.innerWidth - 32);
+    walkthroughCallout.style.width = `${calloutWidth}px`;
+    const calloutHeight = walkthroughCallout.offsetHeight || 118;
+    let left = rect.right + 16;
+    let top = rect.top + rect.height / 2 - calloutHeight / 2;
+    if (window.innerWidth <= 760) {
+      left = (window.innerWidth - calloutWidth) / 2;
+      top = rect.top - calloutHeight - 16;
+      if (top < 12) top = rect.bottom + 16;
+    }
+    left = Math.max(12, Math.min(left, window.innerWidth - calloutWidth - 12));
+    top = Math.max(12, Math.min(top, window.innerHeight - calloutHeight - 12));
+    walkthroughCallout.style.left = `${left}px`;
+    walkthroughCallout.style.top = `${top}px`;
+  }
+  function finishWalkthroughGate() {
+    walkthroughComplete = true;
+    walkthroughGateActive = false;
+    try { localStorage.setItem(walkthroughStorageKey, "1"); } catch {}
+    walkthroughGate?._cleanup?.();
+    walkthroughGate?.remove();
+    walkthroughGate = null;
+    walkthroughDimmer = null;
+    walkthroughCallout = null;
+    for (const [id, button] of navButtons) button.disabled = false;
+    workspaceMain.inert = false;
+    dismissExampleNudge();
+    setHomeSection("workspace");
+  }
+  function dismissExampleNudge() {
+    exampleNudge.hidden = true;
+    try { sessionStorage.setItem("yipact_workspace_example_nudge_dismissed", "1"); } catch {}
+  }
+  function openUsageDemo() {
+    closeHomeModal();
+    closeUsageExample?.();
+    const previousBodyOverflow = document.body.style.overflow;
+    workspaceShell.inert = true;
+    document.body.style.overflow = "hidden";
+    const example = createUsageExample({
+      el,
+      icon,
+      t,
+      onClose: ({ completed = false } = {}) => {
+        workspaceShell.inert = false;
+        workspaceMain.inert = walkthroughGateActive;
+        document.body.style.overflow = previousBodyOverflow;
+        closeUsageExample = null;
+        refreshUsageExample = null;
+        if (completed) finishWalkthroughGate();
+        else if (walkthroughGateActive) setHomeSection("workspace");
+      },
+    });
+    closeUsageExample = example.close;
+    refreshUsageExample = example.refresh;
+    document.body.append(example.root);
+    example.focus();
+  }
+  for (const item of navConfig) {
+    const button = el("button", "workspace-nav-item");
+    button.type = "button";
+    button.append(icon(item.iconName), el("span", "workspace-nav-text", labels.text(item.key)));
+    button.onclick = () => {
+        if (walkthroughGateActive && item.id !== "example") return;
+      dismissExampleNudge();
+      setHomeSection(item.id);
+      if (item.id === "example") openUsageDemo();
+    };
+    navButtons.set(item.id, button);
+    workspaceNav.append(button);
+  }
+  const workspaceNavIndicator = el("span", "workspace-nav-indicator");
+  const workspaceNavIndicatorSurface = el("span", "workspace-nav-indicator-surface");
+  workspaceNavIndicator.append(workspaceNavIndicatorSurface);
+  workspaceNav.prepend(workspaceNavIndicator);
+  let previousIndicatorRect = null;
+  let indicatorStretchAnimation = null;
+  function updateWorkspaceNavIndicator({ animateStretch = false } = {}) {
+    const activeButton = navButtons.get(activeHomeSection);
+    if (!activeButton) return;
+    const buttonRect = activeButton.getBoundingClientRect();
+    const navRect = workspaceNav.getBoundingClientRect();
+    if (!buttonRect.width || !buttonRect.height || !navRect.width || !navRect.height) return;
+    workspaceNavIndicator.style.width = `${buttonRect.width}px`;
+    workspaceNavIndicator.style.height = `${buttonRect.height}px`;
+    workspaceNavIndicator.style.transform = `translate3d(${buttonRect.left - navRect.left}px, ${buttonRect.top - navRect.top}px, 0)`;
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (animateStretch && previousIndicatorRect && !reducedMotion) {
+      const dx = buttonRect.left - previousIndicatorRect.left;
+      const dy = buttonRect.top - previousIndicatorRect.top;
+      const axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+      const distance = Math.abs(axis === "x" ? dx : dy);
+      const stretch = Math.min(1.2, 1.08 + distance / 600);
+      indicatorStretchAnimation?.cancel();
+      indicatorStretchAnimation = workspaceNavIndicatorSurface.animate([
+        { transform: "scale(1)" },
+        { transform: axis === "x" ? `scaleX(${stretch})` : `scaleY(${stretch})`, offset: 0.58 },
+        { transform: axis === "x" ? "scaleX(.94)" : "scaleY(.94)", offset: 0.82 },
+        { transform: "scale(1)" },
+      ], { duration: 540, easing: "cubic-bezier(.22,1.15,.36,1)" });
+    }
+    previousIndicatorRect = buttonRect;
+  }
+  window.addEventListener("resize", () => updateWorkspaceNavIndicator());
+
+  function bindWorkspaceCardLighting(card) {
+    card.addEventListener("pointermove", event => {
+      if (event.pointerType === "touch") return;
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = (event.clientY - rect.top) / rect.height;
+      const rotateY = ((x - 0.5) * 8).toFixed(2);
+      const rotateX = ((0.5 - y) * 8).toFixed(2);
+      card.style.setProperty("--card-pointer-x", `${(x * 100).toFixed(2)}%`);
+      card.style.setProperty("--card-pointer-y", `${(y * 100).toFixed(2)}%`);
+      card.style.setProperty("--card-rotate-x", `${rotateX}deg`);
+      card.style.setProperty("--card-rotate-y", `${rotateY}deg`);
+    });
+    card.addEventListener("pointerleave", () => {
+      card.style.setProperty("--card-pointer-x", "50%");
+      card.style.setProperty("--card-pointer-y", "50%");
+      card.style.setProperty("--card-rotate-x", "0deg");
+      card.style.setProperty("--card-rotate-y", "0deg");
+    });
+  }
+
+  const exampleNudge = el("aside", "workspace-demo-nudge");
+  exampleNudge.setAttribute("role", "note");
+  exampleNudge.append(
+    el("strong", "workspace-demo-nudge-title", labels.text("workspace.example.nudgeTitle")),
+    el("p", "workspace-demo-nudge-body", labels.text("workspace.example.nudgeBody")),
+  );
+  const dismissNudgeButton = el("button", "workspace-demo-nudge-dismiss", labels.text("workspace.example.nudgeDismiss"));
+  dismissNudgeButton.type = "button";
+  dismissNudgeButton.onclick = dismissExampleNudge;
+  exampleNudge.append(dismissNudgeButton);
+  try {
+    exampleNudge.hidden = walkthroughGateActive || sessionStorage.getItem("yipact_workspace_example_nudge_dismissed") === "1";
+  } catch {
+    exampleNudge.hidden = true;
+  }
+
+  const sidebarFooter = el("div", "workspace-sidebar-footer");
+  const workspaceUserChip = el("div", "workspace-user-chip");
+  workspaceUserChip.append(
+    el("span", "workspace-user-avatar", "Y"),
+    el("span", "workspace-user-label", "Yipact"),
+  );
+  sidebarFooter.append(
+    el("div", "workspace-sidebar-tagline", labels.text("workspace.tagline")),
+    workspaceUserChip,
+  );
+  workspaceSidebar.append(sidebarBrand, workspaceLabel, workspaceNav, exampleNudge, sidebarFooter);
+
+  const workspaceMain = el("div", "workspace-main");
+  const workspaceTopbar = el("header", "workspace-topbar");
+  const workspaceTopTitle = el("div", "workspace-top-title", labels.text("workspace.nav.home"));
+  const workspaceTopActions = el("div", "workspace-top-actions");
   const topSettingsBtn = el("button", "btn btn-secondary btn-sm");
   topSettingsBtn.type = "button";
   topSettingsBtn.append(icon("settings"), el("span", "", labels.text("ui.settings")));
   topSettingsBtn.onclick = () => openSettings({ level: 1 });
+  workspaceTopActions.append(homeLangSwitcher.element, topSettingsBtn);
+  workspaceTopbar.append(workspaceTopTitle, workspaceTopActions);
 
-  homeTopActions.append(homeLangSwitcher.element, topSettingsBtn);
-  homeTopbar.append(homeTopActions);
+  const workspaceContent = el("main", "workspace-content");
+  const dashboardPage = el("section", "workspace-page workspace-dashboard");
+  const recentPage = el("section", "workspace-page workspace-placeholder-page");
+  const examplePage = el("section", "workspace-page workspace-placeholder-page");
+  homePages.set("workspace", dashboardPage);
+  homePages.set("recent", recentPage);
+  homePages.set("example", examplePage);
 
-  const homeMain = el("main", "home-main");
+  // Hero banner
+  const hero = el("section", "workspace-hero");
+  const heroCopy = el("div", "workspace-hero-copy");
+  heroCopy.append(
+    el("div", "workspace-hero-kicker", "YIPACT  /  BILINGUAL WORKSPACE"),
+    el("h1", "workspace-hero-title", labels.text("home.headline")),
+    el("p", "workspace-hero-description", labels.text("home.intro")),
+  );
+  const heroFeatures = el("div", "workspace-hero-features");
+  for (const key of ["workspace.feature.language", "workspace.feature.context", "workspace.feature.terms"]) {
+    heroFeatures.append(el("span", "workspace-feature-chip", labels.text(key)));
+  }
+  heroCopy.append(heroFeatures);
+  const heroSteps = el("div", "workspace-hero-steps");
+  for (const [number, key] of [["01", "workspace.step.prepare"], ["02", "workspace.step.talk"], ["03", "workspace.step.followup"]]) {
+    const step = el("div", "workspace-hero-step");
+    step.append(el("span", "workspace-step-number", number), labels.text(key));
+    heroSteps.append(step);
+  }
+  hero.append(heroCopy, heroSteps);
 
-  const heroTitle = el("h1", "hero-title", labels.text("home.headline"));
-  const heroSub = el("p", "hero-subtitle", labels.text("home.intro"));
-
+  // Meeting entry cards preserve the existing modal-based create/join flows.
+  const startSection = el("section", "workspace-start-section");
+  const startHeading = el("div", "workspace-section-heading");
+  startHeading.append(
+    el("h2", "workspace-section-title", labels.text("workspace.start.title")),
+    el("p", "workspace-section-hint", labels.text("workspace.start.hint")),
+  );
   const grid = el("div", "home-actions-grid");
 
-  // Card 1: Create Meeting
   const createCard = el("button", "action-card is-primary");
   createCard.type = "button";
+  bindWorkspaceCardLighting(createCard);
   const cIcon = el("div", "action-card-icon");
   cIcon.append(icon("videoPlus"));
   const cArrow = el("span", "action-card-arrow");
@@ -192,12 +411,13 @@ export function createHomeController({
     cArrow,
     el("div", "action-card-title", labels.text("home.create")),
     el("div", "action-card-desc", labels.text("home.createHint")),
+    el("span", "workspace-card-action", labels.text("workspace.start.createAction")),
   );
   createCard.onclick = () => openCreateMeetingModal();
 
-  // Card 2: Join Meeting
   const joinCard = el("button", "action-card is-secondary");
   joinCard.type = "button";
+  bindWorkspaceCardLighting(joinCard);
   const jIcon = el("div", "action-card-icon");
   jIcon.append(icon("keypad"));
   const jArrow = el("span", "action-card-arrow");
@@ -207,13 +427,120 @@ export function createHomeController({
     jArrow,
     el("div", "action-card-title", labels.text("home.join")),
     el("div", "action-card-desc", labels.text("home.joinHint")),
+    el("span", "workspace-card-action", labels.text("workspace.start.joinAction")),
   );
   joinCard.onclick = () => openJoinMeetingModal();
-
   grid.append(createCard, joinCard);
+  startSection.append(startHeading, grid);
 
-  homeMain.append(heroTitle, heroSub, grid);
-  homeEl.replaceChildren(homeTopbar, homeMain);
+  // Recent meetings intentionally show an honest empty state until persistence exists.
+  const recentSection = el("section", "workspace-recent-section");
+  const recentHeading = el("div", "workspace-section-heading workspace-recent-heading");
+  const recentHeadingCopy = el("div", "");
+  recentHeadingCopy.append(
+    el("h2", "workspace-section-title", labels.text("workspace.recent.title")),
+    el("p", "workspace-section-hint", labels.text("workspace.recent.subtitle")),
+  );
+  const viewAllButton = el("button", "workspace-text-button");
+  viewAllButton.type = "button";
+  viewAllButton.append(labels.text("workspace.recent.viewAll"), icon("arrowRight"));
+  viewAllButton.onclick = () => setHomeSection("recent");
+  recentHeading.append(recentHeadingCopy, viewAllButton);
+  const recentEmpty = createWorkspaceEmptyState({
+    iconName: "messageSquare",
+    titleKey: "workspace.recent.emptyTitle",
+    bodyKey: "workspace.recent.emptyBody",
+  });
+  recentSection.append(recentHeading, recentEmpty);
+  dashboardPage.append(hero, startSection, recentSection);
+
+  // The destinations are intentionally navigation scaffolds for the next phase.
+  recentPage.append(
+    el("div", "workspace-page-eyebrow", labels.text("workspace.label")),
+    el("h1", "workspace-page-title", labels.text("workspace.nav.recent")),
+    el("p", "workspace-page-description", labels.text("workspace.recent.pageIntro")),
+    createWorkspaceEmptyState({
+      iconName: "messageSquare",
+      titleKey: "workspace.recent.emptyTitle",
+      bodyKey: "workspace.recent.pageEmptyBody",
+    }),
+  );
+  examplePage.append(
+    el("div", "workspace-page-eyebrow", labels.text("workspace.label")),
+    el("h1", "workspace-page-title", labels.text("workspace.nav.example")),
+    el("p", "workspace-page-description", labels.text("workspace.example.pageIntro")),
+    el("div", "workspace-example-local-note", labels.text("workspace.example.localNote")),
+  );
+  const launchExampleButton = el("button", "workspace-demo-launch");
+  launchExampleButton.type = "button";
+  launchExampleButton.append(icon("sparkles"), el("span", "", labels.text("workspace.example.launch")), icon("arrowRight"));
+  launchExampleButton.onclick = openUsageDemo;
+  examplePage.append(launchExampleButton);
+  workspaceContent.append(dashboardPage, recentPage, examplePage);
+  workspaceMain.append(workspaceTopbar, workspaceContent);
+  workspaceShell.append(workspaceSidebar, workspaceMain);
+  homeEl.replaceChildren(workspaceShell);
+
+  function createWorkspaceEmptyState({ iconName, titleKey, bodyKey }) {
+    const empty = el("div", "workspace-empty-state");
+    const emptyIcon = el("div", "workspace-empty-icon");
+    emptyIcon.append(icon(iconName));
+    empty.append(
+      emptyIcon,
+      el("h3", "workspace-empty-title", labels.text(titleKey)),
+      el("p", "workspace-empty-body", labels.text(bodyKey)),
+    );
+    return empty;
+  }
+
+  function setHomeSection(section) {
+    if (!homePages.has(section)) return;
+    const sectionChanged = activeHomeSection !== section;
+    activeHomeSection = section;
+    for (const [id, page] of homePages) page.hidden = id !== section;
+    for (const [id, button] of navButtons) {
+      const active = id === section;
+      button.classList.toggle("is-active", active);
+      if (active) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+    updateWorkspaceNavIndicator({ animateStretch: sectionChanged });
+    requestAnimationFrame(() => updateWorkspaceNavIndicator());
+    workspaceTopTitle.textContent = t(navConfig.find(item => item.id === section)?.key || "workspace.nav.home");
+    workspaceContent.scrollTop = 0;
+  }
+  setHomeSection(activeHomeSection);
+
+  if (walkthroughGateActive) {
+    walkthroughGate = el("div", "workspace-first-run-gate");
+    walkthroughGate.setAttribute("aria-hidden", "false");
+    walkthroughDimmer = el("div", "workspace-first-run-dimmer");
+    walkthroughDimmer.setAttribute("aria-hidden", "true");
+    walkthroughCallout = el("aside", "workspace-first-run-callout");
+    walkthroughCallout.id = "workspace-first-run-callout";
+    walkthroughCallout.setAttribute("role", "note");
+    walkthroughCallout.append(
+      el("strong", "workspace-first-run-title", labels.text("workspace.example.firstRunTitle")),
+      el("p", "workspace-first-run-body", labels.text("workspace.example.firstRunBody")),
+    );
+    walkthroughGate.append(walkthroughDimmer, walkthroughCallout);
+    document.body.append(walkthroughGate);
+    for (const [id, button] of navButtons) button.disabled = id !== "example";
+    workspaceMain.inert = true;
+    navButtons.get("example").classList.add("is-spotlight");
+    navButtons.get("example").setAttribute("aria-describedby", walkthroughCallout.id);
+    requestAnimationFrame(positionWalkthroughGate);
+    navButtons.get("example").focus();
+    window.addEventListener("resize", positionWalkthroughGate);
+    const onWalkthroughGateScroll = () => positionWalkthroughGate();
+    window.addEventListener("scroll", onWalkthroughGateScroll, true);
+    walkthroughGate._cleanup = () => {
+      window.removeEventListener("resize", positionWalkthroughGate);
+      window.removeEventListener("scroll", onWalkthroughGateScroll, true);
+      navButtons.get("example")?.classList.remove("is-spotlight");
+      navButtons.get("example")?.removeAttribute("aria-describedby");
+    };
+  }
 
   /* ---------- Build Static Waiting Room DOM Structure ---------- */
   const waitTopbar = el("header", "home-topbar");
@@ -741,6 +1068,8 @@ export function createHomeController({
       refreshModalLocale?.();
     }
     homeLangSwitcher.sync();
+    workspaceTopTitle.textContent = t(navConfig.find((item) => item.id === activeHomeSection)?.key || "workspace.nav.home");
+    refreshUsageExample?.();
     waitLangSwitcher.sync();
     // Update Waiting Room if active
     const meeting = store.meeting;
