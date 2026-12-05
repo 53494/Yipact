@@ -322,9 +322,11 @@
     items.forEach(item => item.classList.toggle('motion-in', inViewport(item)));
     observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        entry.target.classList.toggle('motion-in', entry.isIntersecting);
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('motion-in');
+        observer.unobserve(entry.target);
       });
-    }, { threshold: .1, rootMargin: '4% 0px -7% 0px' });
+    }, { threshold: .08, rootMargin: '0px 0px -10% 0px' });
     items.forEach(item => observer.observe(item));
     root.classList.add('scene-motion-ready');
     requestAnimationFrame(() => {
