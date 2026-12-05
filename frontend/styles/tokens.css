@@ -951,3 +951,39 @@ select::picker-icon {
   color: var(--ink-secondary);
   letter-spacing: 0.01em;
 }
+
+/* Ocean-blue accent is the default. The base #4C9DC8 is used for large
+   surfaces; darker companion shades keep small text and controls readable. */
+:root[data-accent="ocean"] {
+  --g-blue: #286d90;
+  --g-blue-hover: #205d7c;
+  --g-blue-active: #194963;
+  --g-blue-tint: #e8f3f8;
+  --g-blue-tint-hover: #d7eaf2;
+  --g-blue-tint-soft: #f1f8fb;
+  --g-blue-deep: #205d7c;
+  --g-blue-border: rgba(76, 157, 200, 0.32);
+  --seg-term-bg: rgba(76, 157, 200, 0.1);
+  --seg-term-bg-hover: rgba(76, 157, 200, 0.18);
+  --seg-term-ink: #205d7c;
+  --seg-phrase-bg-hover: rgba(76, 157, 200, 0.12);
+  --seg-phrase-underline: rgba(40, 109, 144, 0.72);
+  --seg-phrase-active-bg: rgba(76, 157, 200, 0.18);
+}
+
+[data-theme="dark"][data-accent="ocean"] {
+  --g-blue: #286d90;
+  --g-blue-hover: #347fa4;
+  --g-blue-active: #205d7c;
+  --g-blue-tint: rgba(76, 157, 200, 0.18);
+  --g-blue-tint-hover: rgba(76, 157, 200, 0.26);
+  --g-blue-tint-soft: rgba(76, 157, 200, 0.11);
+  --g-blue-deep: #8ac8e2;
+  --g-blue-border: rgba(112, 182, 215, 0.3);
+  --seg-term-bg: rgba(76, 157, 200, 0.18);
+  --seg-term-bg-hover: rgba(76, 157, 200, 0.28);
+  --seg-term-ink: #a8d9ed;
+  --seg-phrase-bg-hover: rgba(76, 157, 200, 0.18);
+  --seg-phrase-underline: rgba(138, 200, 226, 0.76);
+  --seg-phrase-active-bg: rgba(76, 157, 200, 0.25);
+}

@@ -12,6 +12,7 @@ import { submitFeedback, updateLlm } from "./api.js";
 import { el, icon } from "./icons.js";
 import {
   modelSummaryText,
+  setAccentColor,
   setProfile,
   setThemeMode,
   store,
@@ -121,6 +122,45 @@ export function openSettingsModal({
   themeCard.append(segControl);
   themeWrap.append(themeCard);
 
+  const colorToneWrap = el("div", "settings-color-tone-wrap");
+  colorToneWrap.append(el("div", "settings-section-label", labels.text("settings.colorTone")));
+  const colorToneCard = el("div", "settings-card");
+  const colorToneOptions = el("div", "settings-color-tone-options");
+  colorToneOptions.setAttribute("role", "radiogroup");
+  labels.bind(colorToneOptions, "ariaLabel", "settings.colorTone");
+  const accentOptions = [
+    { value: "ocean", label: labels.text("theme.ocean"), color: "#4C9DC8" },
+    { value: "blue", label: labels.text("theme.royalBlue"), color: "#2448DB" },
+  ];
+  const accentButtons = [];
+  function syncAccentButtons() {
+    for (const item of accentButtons) {
+      const active = store.accentColor === item.value;
+      item.btn.classList.toggle("is-active", active);
+      item.btn.setAttribute("aria-checked", active ? "true" : "false");
+    }
+  }
+  for (const option of accentOptions) {
+    const button = el("button", "settings-color-tone-option");
+    button.type = "button";
+    button.setAttribute("role", "radio");
+    const swatch = el("span", "settings-color-tone-swatch");
+    swatch.style.setProperty("--tone-swatch", option.color);
+    swatch.setAttribute("aria-hidden", "true");
+    const label = el("span", "settings-color-tone-label");
+    label.append(el("span", "", option.label), el("code", "settings-color-tone-hex", option.color));
+    button.append(swatch, label);
+    button.onclick = () => {
+      setAccentColor(option.value);
+      syncAccentButtons();
+    };
+    accentButtons.push({ value: option.value, btn: button });
+    colorToneOptions.append(button);
+  }
+  syncAccentButtons();
+  colorToneCard.append(colorToneOptions);
+  colorToneWrap.append(colorToneCard);
+
   // Block 2: Personal Translation Model Drill-Down Row
   const modelWrap = el("div");
 
@@ -166,7 +206,7 @@ export function openSettingsModal({
   fbRow.append(fbLeft, fbRight);
   fbWrap.append(fbRow);
 
-  body1.append(themeWrap, modelWrap, fbWrap);
+  body1.append(themeWrap, colorToneWrap, modelWrap, fbWrap);
   panel1.append(head1, body1);
 
   /* ==================== LEVEL 2 Container (LLM OR Feedback) ==================== */
@@ -425,6 +465,7 @@ export function openSettingsModal({
         meta: {
           page: store.view,
           theme: store.themeMode,
+          accent_color: store.accentColor,
           language: store.profile.language,
         },
       });

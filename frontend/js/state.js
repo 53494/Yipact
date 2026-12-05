@@ -6,6 +6,7 @@ import { currentLocale, languageNames, languageTag, loadLocale, setLocale, t } f
 
 const CLIENT_ID_KEY = "yipact_client_id";
 const THEME_KEY = "yipact_theme";
+const ACCENT_COLOR_KEY = "yipact_accent_color";
 
 function generateUuid() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -44,6 +45,16 @@ function readStoredThemeMode() {
   return "system";
 }
 
+function readStoredAccentColor() {
+  try {
+    const raw = localStorage.getItem(ACCENT_COLOR_KEY);
+    if (raw === "ocean" || raw === "blue") return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return "ocean";
+}
+
 function resolveTheme(mode) {
   if (mode === "light" || mode === "dark") return mode;
   const prefersDark =
@@ -56,6 +67,7 @@ function resolveTheme(mode) {
 export const store = {
   clientId: getClientId(),
   themeMode: readStoredThemeMode(), // "light" | "dark" | "system"
+  accentColor: readStoredAccentColor(), // "ocean" | "blue"
   resolvedTheme: resolveTheme(readStoredThemeMode()),
   view: "home", // "home" | "waiting" | "chat"
   languages: languageNames,
@@ -101,6 +113,7 @@ let themeMediaBound = false;
 export function applyThemeDom() {
   store.resolvedTheme = resolveTheme(store.themeMode);
   document.documentElement.dataset.theme = store.resolvedTheme;
+  document.documentElement.dataset.accent = store.accentColor;
 }
 
 export function initTheme() {
@@ -127,6 +140,18 @@ export function setThemeMode(mode) {
   store.themeMode = mode;
   try {
     localStorage.setItem(THEME_KEY, mode);
+  } catch {
+    // ignore storage errors
+  }
+  applyThemeDom();
+  emit("theme");
+}
+
+export function setAccentColor(color) {
+  if (color !== "ocean" && color !== "blue") return;
+  store.accentColor = color;
+  try {
+    localStorage.setItem(ACCENT_COLOR_KEY, color);
   } catch {
     // ignore storage errors
   }
