@@ -56,6 +56,8 @@ export default {
   "home.join": "加入会话",
   "home.createHint": "生成会议码，邀请对方",
   "home.joinHint": "使用对方的会议码",
+  "workspace.singleDevice.title": "单机双账号测试",
+  "workspace.singleDevice.body": "请用 Chrome 和 Edge，或 Chrome 的两个用户窗口，分别注册并登录不同账号后打开会谈链接。",
   "home.wait": "等待对方加入",
   "home.share": "把会议码发给对方即可开始对话。",
   "home.code": "会议码",

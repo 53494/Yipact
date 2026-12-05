@@ -431,7 +431,17 @@ export function createHomeController({
   );
   joinCard.onclick = () => openJoinMeetingModal();
   grid.append(createCard, joinCard);
-  startSection.append(startHeading, grid);
+  const singleDeviceTip = el("aside", "workspace-single-device-tip");
+  singleDeviceTip.setAttribute("role", "note");
+  const singleDeviceTipIcon = el("span", "workspace-single-device-tip-icon");
+  singleDeviceTipIcon.append(icon("info"));
+  const singleDeviceTipCopy = el("div", "workspace-single-device-tip-copy");
+  singleDeviceTipCopy.append(
+    el("strong", "workspace-single-device-tip-title", labels.text("workspace.singleDevice.title")),
+    el("p", "workspace-single-device-tip-body", labels.text("workspace.singleDevice.body")),
+  );
+  singleDeviceTip.append(singleDeviceTipIcon, singleDeviceTipCopy);
+  startSection.append(startHeading, grid, singleDeviceTip);
 
   // Recent meetings intentionally show an honest empty state until persistence exists.
   const recentSection = el("section", "workspace-recent-section");

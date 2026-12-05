@@ -56,6 +56,8 @@ export default {
   "home.join": "Meeting beitreten",
   "home.createHint": "Mit einem Code zum Gespräch einladen",
   "home.joinHint": "Den erhaltenen Meetingcode eingeben",
+  "workspace.singleDevice.title": "Zwei Konten auf einem Gerät testen",
+  "workspace.singleDevice.body": "Öffne den Meeting-Link in Chrome und Edge oder in zwei Chrome-Profilen und registriere dich jeweils mit einem anderen Konto oder melde dich damit an.",
   "home.wait": "Warten auf die andere Person",
   "home.share": "Teilen Sie diesen Code, um das Gespräch zu starten.",
   "home.code": "Meetingcode",

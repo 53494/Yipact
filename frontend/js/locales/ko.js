@@ -56,6 +56,8 @@ export default {
   "home.join": "회의 참여",
   "home.createHint": "코드를 발급해 상대방 초대",
   "home.joinHint": "상대방의 회의 코드 입력",
+  "workspace.singleDevice.title": "한 기기에서 두 계정 테스트",
+  "workspace.singleDevice.body": "Chrome과 Edge 또는 서로 다른 두 Chrome 프로필에서 회의 링크를 열고, 각각 다른 계정으로 가입하거나 로그인하세요.",
   "home.wait": "상대방의 참여를 기다리는 중",
   "home.share": "이 코드를 상대방에게 공유하세요.",
   "home.code": "회의 코드",

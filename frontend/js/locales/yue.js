@@ -56,6 +56,8 @@ export default {
   "home.join": "加入會議",
   "home.createHint": "攞會議碼邀請對方",
   "home.joinHint": "輸入對方嘅會議碼",
+  "workspace.singleDevice.title": "單機雙帳號測試",
+  "workspace.singleDevice.body": "請用 Chrome 同 Edge，或者 Chrome 嘅兩個使用者視窗，分別註冊並登入唔同帳號後開啟會談連結。",
   "home.wait": "等緊對方加入",
   "home.share": "將會議碼傳畀對方就可以開始傾。",
   "home.code": "會議碼",

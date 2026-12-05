@@ -56,6 +56,8 @@ export default {
   "home.join": "Rejoindre une réunion",
   "home.createHint": "Obtenez un code pour inviter votre interlocuteur",
   "home.joinHint": "Saisissez le code reçu",
+  "workspace.singleDevice.title": "Tester deux comptes sur un appareil",
+  "workspace.singleDevice.body": "Ouvrez le lien de réunion dans Chrome et Edge, ou dans deux profils Chrome, puis inscrivez-vous ou connectez-vous avec un compte différent dans chacun.",
   "home.wait": "En attente de votre interlocuteur",
   "home.share": "Transmettez ce code pour commencer la discussion.",
   "home.code": "Code de réunion",

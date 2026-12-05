@@ -56,6 +56,8 @@ export default {
   "home.join": "会議に参加",
   "home.createHint": "コードを発行して相手を招待",
   "home.joinHint": "相手の会議コードを入力",
+  "workspace.singleDevice.title": "1台で2アカウントをテスト",
+  "workspace.singleDevice.body": "ChromeとEdge、または2つのChromeプロフィールで会談リンクを開き、それぞれ別のアカウントで登録またはログインしてください。",
   "home.wait": "相手の参加を待っています",
   "home.share": "このコードを相手に共有してください。",
   "home.code": "会議コード",
