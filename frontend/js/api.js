@@ -30,8 +30,11 @@ export function localizeError(detail, status, fallbackKey = "error.request") {
 }
 
 function requestError(body, status, fallback) {
-  const detail = body?.code || body?.detail || body?.message || body?.error;
-  return Object.assign(new Error(localizeError(detail, status, fallback)), { detail, status });
+  const error = body?.detail && typeof body.detail === "object" ? body.detail : body;
+  const detail = error?.code || error?.detail || error?.message || error?.error;
+  const authKey = typeof detail === "string" ? "auth.error." + (detail === "accounts_unavailable" ? "account_unavailable" : detail) : "";
+  const message = authKey && t(authKey) !== authKey ? t(authKey) : localizeError(detail, status, fallback);
+  return Object.assign(new Error(message), { detail, status, email: error?.email });
 }
 
 export async function apiRequest(path, { method = "GET", body, isFormData = false } = {}) {
@@ -53,6 +56,7 @@ export async function apiRequest(path, { method = "GET", body, isFormData = fals
       method,
       headers,
       body: fetchBody,
+      cache: "no-store",
     });
   } catch {
     throw requestError({code:"error.network"}, 0);
@@ -62,6 +66,9 @@ export async function apiRequest(path, { method = "GET", body, isFormData = fals
     response.status === 204 ? {} : await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (response.status === 401 && parsed?.code === "session_expired") {
+      window.dispatchEvent(new Event("yipact-session-expired"));
+    }
     throw requestError(parsed, response.status);
   }
   return parsed ?? {};
@@ -73,8 +80,39 @@ export function fetchBootstrap() {
   return apiRequest("/api/bootstrap");
 }
 
-export function updateLanguage(language) {
-  return apiRequest("/api/client/language", {
+export function fetchAccount() {
+  return apiRequest("/api/auth/me");
+}
+
+export function submitAccount(action, body) {
+  return apiRequest("/api/auth/" + action, { method: "POST", body });
+}
+
+export function fetchMeetingHistory() {
+  return apiRequest("/api/meetings/history");
+}
+
+export function continueMeeting(code) {
+  return apiRequest(`/api/meetings/${encodeURIComponent(stripMeetingCode(code))}/continue`, { method: "POST" });
+}
+
+function withRound(path, meeting) {
+  if (!Number.isSafeInteger(meeting?.round_id) || meeting.round_id < 1) return path;
+  return path + (path.includes("?") ? "&" : "?") + "round_id=" + meeting.round_id;
+}
+
+function meetingPath(collection, meeting, suffix = "") {
+  const code = stripMeetingCode(meeting?.code || meeting);
+  return withRound(`/api/${collection}/${encodeURIComponent(code)}${suffix}`, meeting);
+}
+
+export function getReplay(meeting) {
+  return apiRequest(meetingPath("meetings", meeting, "/replay"));
+}
+
+export function updateLanguage(language, meeting) {
+  const path = meeting?.code ? "/api/client/language?meeting_code=" + encodeURIComponent(meeting.code) : "/api/client/language";
+  return apiRequest(withRound(path, meeting), {
     method: "PUT",
     body: { language },
   });
@@ -87,34 +125,41 @@ export function updateLlm(payload) {
   });
 }
 
-export function uploadDocument(file, meetingCode = "") {
+export function uploadDocument(file, meeting = "") {
   const fd = new FormData();
   fd.append("file", file);
-  const cleanCode = stripMeetingCode(meetingCode);
+  const cleanCode = stripMeetingCode(meeting?.code || meeting);
   if (cleanCode) {
     fd.append("meeting_code", cleanCode);
   }
-  return apiRequest("/api/documents/upload", {
+  return apiRequest(withRound("/api/documents/upload", meeting), {
     method: "POST",
     body: fd,
     isFormData: true,
   });
 }
 
-export function deleteDocument(docId) {
-  return apiRequest(`/api/documents/${encodeURIComponent(docId)}`, {
+export function deleteDocument(docId, meeting) {
+  const path = `/api/documents/${encodeURIComponent(docId)}` + (meeting?.code ? "?meeting_code=" + encodeURIComponent(meeting.code) : "");
+  return apiRequest(withRound(path, meeting), {
     method: "DELETE",
   });
 }
 
-export function listMeetingDocuments(code) {
-  return apiRequest(`/api/meetings/${encodeURIComponent(stripMeetingCode(code))}/documents`);
+export function listMeetingDocuments(meeting) {
+  return apiRequest(meetingPath("meetings", meeting, "/documents"));
 }
 
-export function fetchDocumentContent(code, docId) {
-  return apiRequest(
-    `/api/meetings/${encodeURIComponent(stripMeetingCode(code))}/documents/${encodeURIComponent(docId)}/content`,
+export async function fetchDocumentContent(meeting, docId) {
+  const doc = await apiRequest(
+    meetingPath("meetings", meeting, `/documents/${encodeURIComponent(docId)}/content`),
   );
+  if (doc.preview?.original_url && meeting?.round_id) {
+    const url = new URL(doc.preview.original_url, location.origin);
+    url.searchParams.set("round_id", meeting.round_id);
+    doc.preview.original_url = url.href;
+  }
+  return doc;
 }
 
 export function createMeeting({ language, title = "", doc_ids = [] }) {
@@ -136,40 +181,40 @@ export function joinMeeting({ code, language }) {
   });
 }
 
-export function getMeeting(code) {
-  return apiRequest(`/api/meetings/${encodeURIComponent(stripMeetingCode(code))}`);
+export function getMeeting(meeting) {
+  return apiRequest(meetingPath("meetings", meeting));
 }
 
-export function leaveMeeting(code) {
-  return apiRequest(`/api/meetings/${encodeURIComponent(stripMeetingCode(code))}/leave`, {
+export function leaveMeeting(meeting) {
+  return apiRequest(meetingPath("meetings", meeting, "/leave"), {
     method: "POST",
   });
 }
 
-export function sendSessionMessage(code, { text, request_id }) {
-  return apiRequest(`/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/messages`, {
+export function sendSessionMessage(meeting, { text, request_id }) {
+  return apiRequest(meetingPath("sessions", meeting, "/messages"), {
     method: "POST",
     body: { text, request_id },
   });
 }
 
-export function retrySessionMessage(code, messageId) {
+export function retrySessionMessage(meeting, messageId) {
   return apiRequest(
-    `/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/messages/${encodeURIComponent(messageId)}/retry`,
+    meetingPath("sessions", meeting, `/messages/${encodeURIComponent(messageId)}/retry`),
     { method: "POST" },
   );
 }
 
-export function openSideChat(code, { message_id, view, selection, selection_start }) {
-  return apiRequest(`/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/side`, {
+export function openSideChat(meeting, { message_id, view, selection, selection_start }) {
+  return apiRequest(meetingPath("sessions", meeting, "/side"), {
     method: "POST",
     body: { message_id, view, selection, selection_start },
   });
 }
 
-export function sendSideMessage(code, sideId, { text }) {
+export function sendSideMessage(meeting, sideId, { text }) {
   return apiRequest(
-    `/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/side/${encodeURIComponent(sideId)}`,
+    meetingPath("sessions", meeting, `/side/${encodeURIComponent(sideId)}`),
     {
       method: "POST",
       body: { text },
@@ -177,24 +222,24 @@ export function sendSideMessage(code, sideId, { text }) {
   );
 }
 
-export function closeSideChat(code, sideId) {
+export function closeSideChat(meeting, sideId) {
   return apiRequest(
-    `/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/side/${encodeURIComponent(sideId)}`,
+    meetingPath("sessions", meeting, `/side/${encodeURIComponent(sideId)}`),
     { method: "DELETE" },
   );
 }
 
 /* ---------- v2 Private Memo & Export Endpoints ---------- */
 
-export function getMemo(code) {
+export function getMemo(meeting) {
   return apiRequest(
-    `/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/memo`,
+    meetingPath("sessions", meeting, "/memo"),
   );
 }
 
-export function updateMemo(code, content) {
+export function updateMemo(meeting, content) {
   return apiRequest(
-    `/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/memo`,
+    meetingPath("sessions", meeting, "/memo"),
     {
       method: "PUT",
       body: { content },
@@ -202,12 +247,12 @@ export function updateMemo(code, content) {
   );
 }
 
-export function aiAssistMemo(code, { current_content, instruction } = {}) {
+export function aiAssistMemo(meeting, { current_content, instruction } = {}) {
   const body = {};
   if (current_content !== undefined) body.current_content = current_content;
   if (instruction) body.instruction = instruction;
   return apiRequest(
-    `/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/memo/ai-assist`,
+    meetingPath("sessions", meeting, "/memo/ai-assist"),
     {
       method: "POST",
       body,
@@ -232,7 +277,7 @@ function parseContentDispositionFilename(header, fallback) {
   return fallback;
 }
 
-export async function exportMemo(code, { format, content, filename } = {}) {
+export async function exportMemo(meeting, { format, content, filename } = {}) {
   const payload = { format };
   if (content !== undefined) payload.content = content;
   if (filename) payload.filename = filename;
@@ -240,7 +285,7 @@ export async function exportMemo(code, { format, content, filename } = {}) {
   let response;
   try {
     response = await fetch(
-      `/api/sessions/${encodeURIComponent(stripMeetingCode(code))}/memo/export`,
+      meetingPath("sessions", meeting, "/memo/export"),
       {
         method: "POST",
         headers: {
@@ -289,14 +334,15 @@ export class SessionSocket {
     this.heartbeatTimer = null;
   }
 
-  connect(meetingCode) {
-    const clean = stripMeetingCode(meetingCode);
+  connect(meeting) {
+    const clean = stripMeetingCode(meeting?.code || meeting);
     if (!clean) return;
-    if (this.code === clean && this.ws && this.ws.readyState <= WebSocket.OPEN) {
+    if (this.code === clean && this.round === meeting?.round_id && this.ws && this.ws.readyState <= WebSocket.OPEN) {
       return;
     }
     this.disconnect();
     this.code = clean;
+    this.round = meeting?.round_id;
     this.closedByUser = false;
     this.attempt = 0;
     this._open();
@@ -309,7 +355,7 @@ export class SessionSocket {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const url = `${proto}//${location.host}/ws/sessions/${encodeURIComponent(
       this.code,
-    )}?client_id=${encodeURIComponent(getClientId())}`;
+    )}?client_id=${encodeURIComponent(getClientId())}` + (this.round ? "&round_id=" + this.round : "");
 
     this.onStatusChange?.(this.attempt === 0 ? "connecting" : "reconnecting");
 
@@ -352,7 +398,10 @@ export class SessionSocket {
       this.ws = null;
 
       // Normal policy/not-found close codes (e.g. 4404, 4403) should not hammer server forever
-      if (this.closedByUser || event.code === 4404 || event.code === 4403) {
+      if (event.code === 4401) {
+        window.dispatchEvent(new Event("yipact-session-expired"));
+      }
+      if (this.closedByUser || [4401, 4403, 4404].includes(event.code)) {
         this.onStatusChange?.("idle");
         return;
       }

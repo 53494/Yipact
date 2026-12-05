@@ -58,7 +58,7 @@ function positionPopover(popover, trigger) {
 
 export async function changeLanguage(code) {
   await loadLocale(code);
-  await setProfile(await updateLanguage(code));
+  await setProfile(await updateLanguage(code, store.meeting));
 }
 
 export function createLanguageButton({

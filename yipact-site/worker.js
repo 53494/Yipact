@@ -7,6 +7,7 @@ import { originalFile } from "./lib/document-assets.js";
 import { saveFeedback } from "./lib/feedback.js";
 import { memo } from "./lib/memo.js";
 import { processNext, side } from "./lib/agent.js";
+import { serveFromBackend } from "./lib/server-origin.js";
 const reply=(value,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function json(req) {
   try{const b=await req.json();if(b&&typeof b==="object"&&!Array.isArray(b))return b;}catch{}
@@ -71,7 +72,12 @@ async function route(req,env,path) {
   throw new ClientError(404,"找不到请求的资源。");
 }
 export default {async fetch(request,env){
+  if(env.YIPACT_BACKEND_ORIGIN) return serveFromBackend(request,env.YIPACT_BACKEND_ORIGIN);
   const path=new URL(request.url).pathname;
+  if(path==="/api/auth/me" && request.method==="GET") return reply({user:null});
+  if(path.startsWith("/api/auth/") || path==="/api/meetings/history" || /^\/api\/meetings\/[^/]+\/continue$/.test(path)){
+    return reply({code:"accounts_unavailable",detail:"本站尚未连接账号与会议存档服务器。"},503);
+  }
   if(!path.startsWith("/api/")){
     const assetPath = path === "/" ? "/showcase.html" : path === "/app" || path === "/app/" ? "/index.html" : path;
     const a=Object.hasOwn(STATIC_ASSETS,assetPath)?STATIC_ASSETS[assetPath]:null;

@@ -70,6 +70,10 @@ export const store = {
   accentColor: readStoredAccentColor(), // "ocean" | "blue"
   resolvedTheme: resolveTheme(readStoredThemeMode()),
   view: "home", // "home" | "waiting" | "chat"
+  user: null,
+  accountReady: false,
+  replay: false,
+  leavingCode: null,
   languages: languageNames,
   profile: {
     language: "zh",
@@ -187,10 +191,14 @@ export async function setProfile(profile) {
       ...(profile.llm || {}),
     },
   };
-  if (store.meeting?.me && profile.language) {
+  if (!store.replay && store.meeting?.me && profile.language) {
     store.meeting.me = { ...store.meeting.me, language: profile.language };
   }
   emit(changed ? "locale" : "profile");
+}
+
+export function sameMeetingRound(left, right) {
+  return Boolean(left?.code && right?.code && left.code === right.code && left.round_id === right.round_id);
 }
 
 export function setMeeting(snapshot) {
@@ -209,13 +217,13 @@ export function setMeeting(snapshot) {
           content: String(snapshot.memo.content || ""),
           updated_at: snapshot.memo.updated_at || "",
         }
-      : store.meeting?.code === stripMeetingCode(snapshot.code || "")
+      : sameMeetingRound(store.meeting, snapshot)
         ? store.meeting.memo || { content: "", updated_at: "" }
         : { content: "", updated_at: "" };
 
   const normalized = {
     ...snapshot,
-    me: snapshot.me && { ...snapshot.me, language: store.profile.language },
+    me: snapshot.me && { ...snapshot.me, language: snapshot.me.language || store.profile.language },
     code: stripMeetingCode(snapshot.code || snapshot.formatted_code || ""),
     formatted_code:
       snapshot.formatted_code || formatMeetingCode(snapshot.code || ""),
@@ -224,6 +232,11 @@ export function setMeeting(snapshot) {
     memo: normalizedMemo,
   };
 
+  if (!sameMeetingRound(store.meeting, normalized)) {
+    store.pendingMessages.clear();
+    store.activeInsightMessageId = null;
+    store.meetingEndedReason = "";
+  }
   for (const msg of normalized.messages) {
     if (msg.request_id && store.pendingMessages.has(msg.request_id)) {
       store.pendingMessages.delete(msg.request_id);

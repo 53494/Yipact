@@ -14,7 +14,7 @@
 import { createLocaleBindings, t } from "./i18n.js";
 import { aiAssistMemo, exportMemo, updateMemo } from "./api.js";
 import { el, icon } from "./icons.js";
-import { setMeetingMemo, store } from "./state.js";
+import { sameMeetingRound, setMeetingMemo, store } from "./state.js";
 
 /* ==========================================================================
    Safe Bidirectional Markdown <-> DOM Engine (Zero innerHTML of user input)
@@ -784,10 +784,10 @@ export function createMemoController({ container, showToast }) {
   // Saving, AI assistance and exporting all write the server's memo. Serialize
   // them and apply acknowledgements only to the meeting that initiated them.
   function queueWrite(action) {
-    const code = store.meeting?.code;
+    const meeting = store.meeting;
     const session = generation;
-    const isCurrent = () => code && session === generation && store.meeting?.code === code;
-    const task = writeQueue.then(() => isCurrent() && action(code, isCurrent));
+    const isCurrent = () => meeting && session === generation && sameMeetingRound(store.meeting, meeting);
+    const task = writeQueue.then(() => isCurrent() && action(meeting, isCurrent));
     writeQueue = task.catch(() => {});
     return task;
   }
@@ -802,12 +802,12 @@ export function createMemoController({ container, showToast }) {
   function saveNow() {
     clearTimeout(saveTimer);
     saveTimer = null;
-    return queueWrite(async (code, isCurrent) => {
+    return queueWrite(async (meeting, isCurrent) => {
       if (!dirty) return;
       const latest = currentMarkdown;
       setSaveStatus("saving", "memo.saving");
       try {
-        const saved = await updateMemo(code, latest);
+        const saved = await updateMemo(meeting, latest);
         if (isCurrent()) acknowledge(saved?.content ?? latest, saved);
       } catch (err) {
         if (isCurrent()) {
@@ -893,10 +893,10 @@ export function createMemoController({ container, showToast }) {
     aiLabel.textContent = t("memo.organizing");
     aiBtn.replaceChildren(el("span", "spinner"), aiLabel);
     setSaveStatus("saving", "memo.organizing");
-    await queueWrite(async (code, isCurrent) => {
+    await queueWrite(async (meeting, isCurrent) => {
       const draft = currentMarkdown;
       try {
-        const updated = await aiAssistMemo(code, { current_content: draft });
+        const updated = await aiAssistMemo(meeting, { current_content: draft });
         if (!isCurrent()) return;
         const next = String(updated?.content ?? "");
         if (currentMarkdown !== draft) {
@@ -936,9 +936,9 @@ export function createMemoController({ container, showToast }) {
       t("memo.filename", { code: store.meeting?.formatted_code || code });
 
     exportBtn.disabled = true;
-    await queueWrite(async (code, isCurrent) => {
+    await queueWrite(async (meeting, isCurrent) => {
       try {
-        const { blob, filename } = await exportMemo(code, {
+        const { blob, filename } = await exportMemo(meeting, {
           format,
           content: latest,
           filename: baseTitle,

@@ -12,6 +12,8 @@ import {
 import { createLocaleBindings, t } from "./i18n.js";
 import { brandMarkSvg, el, icon } from "./icons.js";
 import { createUsageExample } from "./ui_example.js";
+import { createAccountMenu } from "./ui_account.js";
+import { createHistory } from "./ui_history.js";
 import {
   addDocumentToMeeting,
   copyToClipboard,
@@ -20,6 +22,7 @@ import {
   formatMeetingCode,
   langLabel,
   removeDocumentFromMeeting,
+  sameMeetingRound,
   setProfile,
   store,
   stripMeetingCode,
@@ -155,6 +158,7 @@ export function createHomeController({
   waitingEl,
   openSettings,
   onEnterMeeting,
+  onIdentityChange,
   onLeaveToHome,
   showToast,
 }) {
@@ -339,14 +343,10 @@ export function createHomeController({
   }
 
   const sidebarFooter = el("div", "workspace-sidebar-footer");
-  const workspaceUserChip = el("div", "workspace-user-chip");
-  workspaceUserChip.append(
-    el("span", "workspace-user-avatar", "Y"),
-    el("span", "workspace-user-label", "Yipact"),
-  );
+  const account = createAccountMenu({ openSettings, onIdentityChange, showToast });
   sidebarFooter.append(
     el("div", "workspace-sidebar-tagline", labels.text("workspace.tagline")),
-    workspaceUserChip,
+    account.root,
   );
   workspaceSidebar.append(sidebarBrand, workspaceLabel, workspaceNav, exampleNudge, sidebarFooter);
 
@@ -354,11 +354,7 @@ export function createHomeController({
   const workspaceTopbar = el("header", "workspace-topbar");
   const workspaceTopTitle = el("div", "workspace-top-title", labels.text("workspace.nav.home"));
   const workspaceTopActions = el("div", "workspace-top-actions");
-  const topSettingsBtn = el("button", "btn btn-secondary btn-sm");
-  topSettingsBtn.type = "button";
-  topSettingsBtn.append(icon("settings"), el("span", "", labels.text("ui.settings")));
-  topSettingsBtn.onclick = () => openSettings({ level: 1 });
-  workspaceTopActions.append(homeLangSwitcher.element, topSettingsBtn);
+  workspaceTopActions.append(homeLangSwitcher.element);
   workspaceTopbar.append(workspaceTopTitle, workspaceTopActions);
 
   const workspaceContent = el("main", "workspace-content");
@@ -433,7 +429,7 @@ export function createHomeController({
   grid.append(createCard, joinCard);
   startSection.append(startHeading, grid);
 
-  // Recent meetings intentionally show an honest empty state until persistence exists.
+  const history = createHistory({ openLogin: () => account.open(), enterMeeting: onEnterMeeting, showToast });
   const recentSection = el("section", "workspace-recent-section");
   const recentHeading = el("div", "workspace-section-heading workspace-recent-heading");
   const recentHeadingCopy = el("div", "");
@@ -446,24 +442,14 @@ export function createHomeController({
   viewAllButton.append(labels.text("workspace.recent.viewAll"), icon("arrowRight"));
   viewAllButton.onclick = () => setHomeSection("recent");
   recentHeading.append(recentHeadingCopy, viewAllButton);
-  const recentEmpty = createWorkspaceEmptyState({
-    iconName: "messageSquare",
-    titleKey: "workspace.recent.emptyTitle",
-    bodyKey: "workspace.recent.emptyBody",
-  });
-  recentSection.append(recentHeading, recentEmpty);
+  recentSection.append(recentHeading, history.preview);
   dashboardPage.append(hero, startSection, recentSection);
 
-  // The destinations are intentionally navigation scaffolds for the next phase.
   recentPage.append(
     el("div", "workspace-page-eyebrow", labels.text("workspace.label")),
     el("h1", "workspace-page-title", labels.text("workspace.nav.recent")),
     el("p", "workspace-page-description", labels.text("workspace.recent.pageIntro")),
-    createWorkspaceEmptyState({
-      iconName: "messageSquare",
-      titleKey: "workspace.recent.emptyTitle",
-      bodyKey: "workspace.recent.pageEmptyBody",
-    }),
+    history.full,
   );
   examplePage.append(
     el("div", "workspace-page-eyebrow", labels.text("workspace.label")),
@@ -481,18 +467,6 @@ export function createHomeController({
   workspaceShell.append(workspaceSidebar, workspaceMain);
   homeEl.replaceChildren(workspaceShell);
 
-  function createWorkspaceEmptyState({ iconName, titleKey, bodyKey }) {
-    const empty = el("div", "workspace-empty-state");
-    const emptyIcon = el("div", "workspace-empty-icon");
-    emptyIcon.append(icon(iconName));
-    empty.append(
-      emptyIcon,
-      el("h3", "workspace-empty-title", labels.text(titleKey)),
-      el("p", "workspace-empty-body", labels.text(bodyKey)),
-    );
-    return empty;
-  }
-
   function setHomeSection(section) {
     if (!homePages.has(section)) return;
     const sectionChanged = activeHomeSection !== section;
@@ -508,6 +482,10 @@ export function createHomeController({
     requestAnimationFrame(() => updateWorkspaceNavIndicator());
     workspaceTopTitle.textContent = t(navConfig.find(item => item.id === section)?.key || "workspace.nav.home");
     workspaceContent.scrollTop = 0;
+    if (section === "recent" && sectionChanged) {
+      if (store.accountReady && !store.user) account.open();
+      else if (store.user) history.refresh();
+    }
   }
   setHomeSection(activeHomeSection);
 
@@ -523,6 +501,10 @@ export function createHomeController({
       el("strong", "workspace-first-run-title", labels.text("workspace.example.firstRunTitle")),
       el("p", "workspace-first-run-body", labels.text("workspace.example.firstRunBody")),
     );
+    const skip = el("button", "workspace-text-button", labels.text("auth.skipTour"));
+    skip.type = "button";
+    skip.onclick = finishWalkthroughGate;
+    walkthroughCallout.append(skip);
     walkthroughGate.append(walkthroughDimmer, walkthroughCallout);
     document.body.append(walkthroughGate);
     for (const [id, button] of navButtons) button.disabled = id !== "example";
@@ -629,11 +611,14 @@ export function createHomeController({
   waitAddFileInput.onchange = async () => {
     const files = Array.from(waitAddFileInput.files || []);
     waitAddFileInput.value = "";
-    if (!files.length || !store.meeting?.code) return;
+    const meeting = store.meeting;
+    if (!files.length || !meeting) return;
     waitAddDocBtn.disabled = true;
     for (const file of files) {
       try {
-        const doc = await uploadDocument(file, store.meeting.code);
+        if (!sameMeetingRound(meeting, store.meeting)) break;
+        const doc = await uploadDocument(file, meeting);
+        if (!sameMeetingRound(meeting, store.meeting)) break;
         addDocumentToMeeting(doc);
         showToast?.(t("file.added", { name: doc.filename }), "success");
       } catch (err) {
@@ -654,9 +639,10 @@ export function createHomeController({
   leaveWaitBtn.append(icon("logOut"), el("span", "", labels.text("home.leave")));
   leaveWaitBtn.onclick = async () => {
     const code = store.meeting?.code;
+    store.leavingCode = code;
     leaveWaitBtn.disabled = true;
     try {
-      if (code) await leaveMeeting(code);
+      if (code) await leaveMeeting(store.meeting);
     } catch {
       // Even if server already cleaned up, exit smoothly
     } finally {
@@ -677,6 +663,16 @@ export function createHomeController({
   );
   waitMain.append(waitCard);
   waitingEl.replaceChildren(waitTopbar, waitMain);
+
+  function addGuestNotice(body, labels) {
+    if (store.user) return;
+    const note = el("div", "history-guest-note");
+    const login = el("button", "workspace-text-button", labels.text("auth.login"));
+    login.type = "button";
+    login.onclick = () => { closeHomeModal(); account.open(); };
+    note.append(el("span", "", labels.text("history.guestNotice")), login);
+    body.append(note);
+  }
 
   /* ---------- Create Meeting Floating Modal ---------- */
   function openCreateMeetingModal() {
@@ -862,6 +858,7 @@ export function createHomeController({
     };
 
     docGroup.append(docLbl, dropzone, fileInput, docsList);
+    addGuestNotice(body, labels);
     body.append(langGroup, titleGroup, docGroup, errorBox);
 
     const footer = el("div", "modal-footer");
@@ -995,6 +992,7 @@ export function createHomeController({
     errorBox.hidden = true;
     errorBox.setAttribute("role", "alert");
 
+    addGuestNotice(body, labels);
     body.append(codeGroup, langGroup, errorBox);
 
     const footer = el("div", "modal-footer");
@@ -1066,7 +1064,12 @@ export function createHomeController({
     if (topic === "locale") {
       labels.refresh();
       refreshModalLocale?.();
+      history.render();
     }
+    if (topic === "account" || topic === "locale") account.sync();
+    if (topic === "account" || (topic === "view" && store.view === "home")) history.refresh();
+    if (topic === "view" && store.view !== "home") history.suspend();
+    if (walkthroughGate) walkthroughGate.hidden = store.view !== "home";
     homeLangSwitcher.sync();
     workspaceTopTitle.textContent = t(navConfig.find((item) => item.id === activeHomeSection)?.key || "workspace.nav.home");
     refreshUsageExample?.();
@@ -1110,7 +1113,8 @@ export function createHomeController({
             buildDocumentCard(doc, {
               onRemove: async (d) => {
                 try {
-                  if (d.doc_id) await deleteDocument(d.doc_id);
+                  if (d.doc_id) await deleteDocument(d.doc_id, meeting);
+                  if (!sameMeetingRound(meeting, store.meeting)) return;
                   removeDocumentFromMeeting(d.doc_id || d.id);
 
                 } catch (err) {

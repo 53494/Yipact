@@ -21,7 +21,7 @@ class FeedbackTests(unittest.TestCase):
         self.client_id = str(uuid4())
         self.headers = {"X-Client-Id": self.client_id}
         self.api = self.enterContext(TestClient(create_app(
-            ProviderConfig(), feedback_store=FeedbackStore(self.path))))
+            ProviderConfig(), feedback_store=FeedbackStore(self.path), history_path=None)))
         self.body = {"content": "  导出会议纪要\n请保留分段。  ", "email": "demo+test@example.com",
                      "meta": {"page": "home", "theme": "dark", "language": "zh"}}
 

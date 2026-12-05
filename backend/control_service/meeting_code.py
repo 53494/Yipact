@@ -16,6 +16,16 @@ def format_code(code: str) -> str:
     return f"{code[:3]}-{code[3:6]}-{code[6:]}"
 
 
+def round_key(code: str, round_id: int) -> str:
+    """First-round rows keep their original SQLite key for existing installations."""
+    return code if round_id == 1 else f"{code}~{round_id}"
+
+
+def split_round(key: str) -> tuple[str, int]:
+    code, _, number = key.partition("~")
+    return code, int(number or 1)
+
+
 def generate_code(active: Container[str]) -> str:
     while True:
         code = f"{secrets.randbelow(10**9):09d}"

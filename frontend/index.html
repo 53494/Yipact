@@ -30,8 +30,27 @@
     <link rel="stylesheet" href="/styles/chat.css" />
     <link rel="stylesheet" href="/styles/doc_viewer.css" />
     <link rel="stylesheet" href="/styles/memo.css" />
+    <style>
+      #app-startup {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-content: center;
+        gap: 0.75rem;
+        text-align: center;
+        background: var(--bg-canvas, Canvas);
+        color: var(--ink-primary, CanvasText);
+      }
+      #app-startup a { color: var(--g-blue-hover, LinkText); text-decoration: underline; }
+    </style>
   </head>
   <body>
+    <div id="app-startup" role="status">
+      <p id="app-startup-message">正在打开译拍即合工作台…</p>
+      <noscript><p>请启用 JavaScript 后重新打开工作台。</p></noscript>
+      <a href="">重新加载</a>
+    </div>
     <div class="app-shell">
       <section
         id="view-home"
@@ -58,6 +77,42 @@
       aria-live="polite"
     ></div>
 
-    <script type="module" src="/js/main.js"></script>
+    <script type="module">
+      const startup = document.getElementById("app-startup");
+      const message = document.getElementById("app-startup-message");
+      try {
+        await import("/js/main.js");
+        startup.remove();
+        if (history.state?.yipactAssetRetry) {
+          const state = { ...history.state };
+          delete state.yipactAssetRetry;
+          history.replaceState(state, "");
+        }
+      } catch (error) {
+        console.error("[Yipact startup]", error);
+        message.textContent = "工作台资源加载失败，请重新加载。";
+        // Existing installations can still have fresh-looking, incompatible modules in HTTP cache.
+        // Refresh those exact URLs, then start a new document with an empty ES module map.
+        if (!history.state?.yipactAssetRetry) {
+          const scripts = new Set(performance.getEntriesByType("resource").map(entry => new URL(entry.name))
+            .filter(url => url.origin === location.origin && url.pathname.startsWith("/js/") && url.pathname.endsWith(".js"))
+            .map(url => url.href));
+          if (scripts.size) {
+            message.textContent = "正在更新工作台资源…";
+            try {
+              await Promise.all([...scripts].map(async url => {
+                const response = await fetch(url, { cache: "reload" });
+                if (!response.ok) throw new Error("Script request failed");
+                await response.arrayBuffer();
+              }));
+              history.replaceState({ ...history.state, yipactAssetRetry: true }, "");
+              location.reload();
+            } catch {
+              message.textContent = "工作台资源加载失败，请重新加载。";
+            }
+          }
+        }
+      }
+    </script>
   </body>
 </html>

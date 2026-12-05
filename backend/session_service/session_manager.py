@@ -1,13 +1,14 @@
 """Session lifecycle and audience-specific delivery. Agents are injected by the application."""
 
 import asyncio
+import logging
 from uuid import uuid4
 
 from backend.core.errors import ApiError
 from fastapi import HTTPException
 
-from backend.control_service.meeting_code import format_code
-from .models import ActiveSession, CanonicalMessage, MemoState, ParticipantState, SideThread, TranslationView
+from backend.control_service.meeting_code import format_code, split_round
+from .models import ActiveSession, CanonicalMessage, MemoState, ParticipantState, SideThread, TranslationView, now
 
 
 class SessionManager:
@@ -20,11 +21,12 @@ class SessionManager:
         self.get_provider = get_provider
         self.get_documents = get_documents
         self.sessions: dict[str, ActiveSession] = {}
+        self.on_idle = None
 
-    def create(self, code, title, host_id, language):
+    def create(self, code, title, host_id, language, display_name=""):
         if code in self.sessions:
             raise HTTPException(409, "会议码已被占用。")
-        host = ParticipantState(host_id, "host", language)
+        host = ParticipantState(host_id, "host", language, display_name=display_name)
         room = ActiveSession(code, format_code(code), title, {host_id: host})
         room.memos[host_id] = MemoState()
         self.sessions[code] = room
@@ -32,14 +34,16 @@ class SessionManager:
 
     def room(self, code, client_id=None):
         room = self.sessions.get(code)
-        if room is None or room.ended:
+        if room is None:
             raise ApiError(404, "meeting_missing", "找不到会议。")
         if client_id is not None and client_id not in room.participants:
             raise HTTPException(403, "你不是本会议的成员。")
         return room
 
     def snapshot(self, code, client_id):
-        return self.room(code, client_id).project_snapshot(client_id, self.get_documents(code))
+        room = self.room(code, client_id)
+        room.ensure_saved()
+        return room.project_snapshot(client_id, self.get_documents(code))
 
     async def notify_peer(self, room, client_id, event="meeting.peer_status"):
         peer = room.peer(client_id)
@@ -47,24 +51,29 @@ class SessionManager:
             await self.hub.send_to(room.code, peer.client_id, event,
                                    {"peer": room.participants[client_id].public(), "status": "active"})
 
-    async def join(self, code, guest_id, language):
+    async def join(self, code, guest_id, language, display_name=""):
         room = self.room(code)
-        async with room.transaction():
+        async with room.transaction(live=True):
             if guest_id not in room.participants:
                 if len(room.participants) >= 2:
                     raise ApiError(409, "meeting_full", "会议已满。")
-                guest = ParticipantState(guest_id, "guest", language)
+                if (room.continued_from or room.reserved) and guest_id not in room.reserved:
+                    raise HTTPException(403, "仅原会议成员可以继续这场会议。")
+                guest = room.reserved.pop(guest_id, None) or ParticipantState(guest_id, "guest", language)
+                guest.language = language
+                guest.display_name = display_name or guest.display_name
                 room.participants[guest_id] = guest
-                room.memos[guest_id] = MemoState()
+                room.memos.setdefault(guest_id, MemoState())
                 for msg in room.messages.values():
-                    if not room.views[msg.id]:
+                    if msg.sender_client_id != guest_id and not room.views[msg.id]:
                         self.schedule(room, msg, guest)
+                room.save()
                 await self.notify_peer(room, guest_id, "meeting.peer_joined")
             return self.snapshot(code, guest_id)
 
     async def update_language(self, code, client_id, language):
         room = self.room(code, client_id)
-        async with room.transaction():
+        async with room.transaction(live=True, write=True):
             room.participants[client_id].language = language
             await self.notify_peer(room, client_id)
 
@@ -76,7 +85,7 @@ class SessionManager:
 
     async def attach(self, code, client_id, socket):
         room = self.room(code, client_id)
-        async with room.transaction():
+        async with room.transaction(live=True):
             await self.hub.connect(code, client_id, socket)
             room.participants[client_id].online = True
             await self.hub.send_to(code, client_id, "session.snapshot", self.snapshot(code, client_id))
@@ -97,23 +106,44 @@ class SessionManager:
                 if self.hub.sockets.get((code, client_id)) is socket:
                     await self.hub.send_to(code, client_id, "pong", {})
 
-    async def end(self, code):
+    async def end(self, code, prepare=None):
         room = self.room(code)
-        async with room.transaction():
+        async with room.transaction(live=True):
+            if prepare:
+                prepare()
+            reserved = room.reserved
+            room.participants.update(reserved)
+            room.reserved = {}
             room.ended = True
-            del self.sessions[code]
-            tasks = list(room.tasks)
-            for task in tasks:
-                task.cancel()
-            await self.hub.broadcast(code, "meeting.ended", {"code": code})
+            room.ended_at = now()
+            try:
+                room.save()
+            except Exception:
+                room.ended, room.ended_at = False, None
+                room.reserved = reserved
+                for member in reserved:
+                    del room.participants[member]
+                raise
+            for member in room.participants.values():
+                member.online = False
+            public_code, round_id = split_round(code)
+            await self.hub.broadcast(code, "meeting.ended", {"code": public_code, "round_id": round_id})
             await self.hub.end(code)
-        await asyncio.gather(*tasks, return_exceptions=True)
 
     async def shutdown(self):
-        for code in list(self.sessions):
-            await self.end(code)
+        tasks = set()
+        for room in tuple(self.sessions.values()):
+            async with room.lock:
+                tasks.update(room.tasks)
+                await self.hub.end(room.code)
+        if tasks:
+            _, unfinished = await asyncio.wait(tasks, timeout=2)
+            for task in unfinished:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def publish_message(self, room, msg, event):
+        room.save()
         for viewer in room.participants:
             await self.hub.send_to(room.code, viewer, event, {"message": room.project_message(msg, viewer)})
 
@@ -124,7 +154,18 @@ class SessionManager:
         provider = self.get_provider(recipient.client_id)
         task = asyncio.create_task(self.translate(room, msg, recipient, view, provider))
         room.tasks.add(task)
-        task.add_done_callback(room.tasks.discard)
+        room.translations[msg.id] = task
+        def completed(done):
+            room.tasks.discard(done)
+            if room.translations.get(msg.id) is done:
+                del room.translations[msg.id]
+            if not done.cancelled():
+                error = done.exception()
+                if error:
+                    logging.getLogger(__name__).error("Meeting translation task failed", exc_info=error)
+            if self.on_idle:
+                self.on_idle(room)
+        task.add_done_callback(completed)
 
     async def translate(self, room, msg, recipient, view, provider):
         async with recipient.translation_lock:
@@ -154,7 +195,7 @@ class SessionManager:
 
     async def send_message(self, code, client_id, text, request_id):
         room = self.room(code, client_id)
-        async with room.transaction():
+        async with room.transaction(live=True):
             request_id = str(request_id)
             key = (client_id, request_id)
             if key in room.requests:
@@ -178,10 +219,15 @@ class SessionManager:
         async with room.transaction():
             msg = room.message(message_id)
             peer = room.peer(msg.sender_client_id)
-            if peer and room.views[msg.id][peer.client_id].status == "failed":
+            view = room.views[msg.id].get(peer.client_id) if peer else None
+            if view and view.status == "failed":
                 self.schedule(room, msg, peer)
                 await self.publish_message(room, msg, "message.created")
-            return room.project_message(msg, client_id)
+            pending = room.translations.get(msg.id) if room.ended else None
+        if pending:
+            # Replays have no WebSocket to deliver the completed translation.
+            await asyncio.shield(pending)
+        return room.project_message(msg, client_id)
 
     async def answer(self, room, client_id, thread, turns):
         return await self.side_agent.answer(
@@ -200,7 +246,7 @@ class SessionManager:
                 raise HTTPException(422, "选区与当前消息不一致，请重新选择。")
             thread = SideThread(room.history(client_id), message, selection, view)
         reply = await self.answer(room, client_id, thread, [])
-        async with room.transaction():
+        async with room.transaction(write=True):
             side_id = str(uuid4())
             thread.turns.append({"role": "assistant", "content": reply})
             room.side_threads.setdefault(client_id, {})[side_id] = thread
@@ -221,14 +267,14 @@ class SessionManager:
                 self.thread(room, client_id, side_id)
             prompt = {"role": "user", "content": text}
             reply = await self.answer(room, client_id, thread, [*thread.turns, prompt])
-            async with room.transaction():
+            async with room.transaction(write=True):
                 self.thread(room, client_id, side_id)
                 thread.turns.extend([prompt, {"role": "assistant", "content": reply}])
                 return {"side_id": side_id, "reply": reply}
 
     async def close_side(self, code, client_id, side_id):
         room = self.room(code, client_id)
-        async with room.transaction():
+        async with room.transaction(write=True):
             self.thread(room, client_id, side_id)
             del room.side_threads[client_id][side_id]
             return {"closed": True}
@@ -245,12 +291,12 @@ class SessionManager:
 
     async def update_memo(self, code, client_id, content):
         room = self.room(code, client_id)
-        async with room.transaction():
+        async with room.transaction(write=True):
             return self.sync_memo(room, client_id, content).public()
 
     async def ai_assist_memo(self, code, client_id, body):
         room = self.room(code, client_id)
-        async with room.transaction():
+        async with room.transaction(write=True):
             draft = self.sync_memo(room, client_id, body.current_content)
             history = room.history(client_id)
             language = room.participants[client_id].language
@@ -259,7 +305,7 @@ class SessionManager:
             provider=provider, meeting_code=code, history=history, language=language,
             current_content=draft.content, instruction=body.instruction,
         )
-        async with room.transaction():
+        async with room.transaction(write=True):
             if room.memos[client_id] is not draft:
                 raise HTTPException(409, "整理期间备忘录已更新，请基于最新内容重新整理。")
             # Keep the user's Markdown byte-for-byte even if the provider omits it.
@@ -281,6 +327,6 @@ class SessionManager:
 
     async def export_memo(self, code, client_id, body):
         room = self.room(code, client_id)
-        async with room.transaction():
+        async with room.transaction(write=True):
             memo = self.sync_memo(room, client_id, body.content)
         return await asyncio.to_thread(self.memo_exporter, memo.content, body.format)

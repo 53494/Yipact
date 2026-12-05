@@ -3,10 +3,12 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import uuid4
+from collections.abc import Callable
 
 from fastapi import HTTPException
 
 from backend.core.schemas import DocRef, Language, MessageInsights, Role, Segment, Status
+from backend.control_service.meeting_code import split_round
 
 
 def now() -> str:
@@ -43,12 +45,13 @@ class ParticipantState:
     language: Language
     online: bool = False
     joined_at: str = field(default_factory=now)
+    display_name: str = ""
     translation_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     def public(self) -> dict:
         # The per-tab id doubles as a credential. Never send it to the peer.
         return {"role": self.role, "language": self.language, "online": self.online,
-                "joined_at": self.joined_at}
+                "joined_at": self.joined_at, "display_name": self.display_name}
 
 
 @dataclass
@@ -82,23 +85,47 @@ class ActiveSession:
     side_threads: dict[str, dict[str, SideThread]] = field(default_factory=dict)
     memos: dict[str, MemoState] = field(default_factory=dict)
     tasks: set[asyncio.Task] = field(default_factory=set)
+    translations: dict[str, asyncio.Task] = field(default_factory=dict)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     ended: bool = False
+    started_at: str = field(default_factory=now)
+    ended_at: str | None = None
+    continued_from: str | None = None
+    previous_message_count: int = 0
+    reserved: dict[str, ParticipantState] = field(default_factory=dict)
+    summaries: dict[str, dict] = field(default_factory=dict)
+    checkpoint: Callable | None = field(default=None, repr=False)
+    pins: int = 0
+    unsaved: bool = False
+
+    def save(self):
+        if self.checkpoint:
+            self.unsaved = True
+            self.checkpoint(self)
+            self.unsaved = False
+
+    def ensure_saved(self):
+        if self.unsaved:
+            self.save()
 
     @asynccontextmanager
-    async def transaction(self):
+    async def transaction(self, *, live=False, write=False):
         async with self.lock:
-            if self.ended:
-                raise HTTPException(404, "会议已结束。")
+            self.ensure_saved()
+            if live and self.ended:
+                raise HTTPException(409, "会议已结束，请继续会议后再发送消息。")
             yield
+            if write:
+                self.save()
 
     def peer(self, client_id: str):
         return next((p for key, p in self.participants.items() if key != client_id), None)
 
     def info(self, viewer: str) -> dict:
-        return {"code": self.code, "formatted_code": self.formatted_code,
+        code, round_id = split_round(self.code)
+        return {"code": code, "round_id": round_id, "formatted_code": self.formatted_code,
                 "role": self.participants[viewer].role,
-                "status": "active" if len(self.participants) == 2 else "waiting"}
+                "status": "ended" if self.ended else "active" if len(self.participants) == 2 else "waiting"}
 
     def message(self, message_id: str) -> CanonicalMessage:
         if message_id not in self.messages:

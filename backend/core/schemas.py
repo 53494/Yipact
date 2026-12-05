@@ -211,8 +211,9 @@ class Profile(Schema):
 
 class MeetingInfo(Schema):
     code: str
+    round_id: int = Field(default=1, ge=1)
     formatted_code: str
-    status: Literal["waiting", "active"]
+    status: Literal["waiting", "active", "ended"]
     role: Role
 
 
@@ -228,6 +229,7 @@ class PublicParticipant(Schema):
     language: Language
     online: bool
     joined_at: str
+    display_name: str = ""
 
 
 class ProjectedMessage(Schema):

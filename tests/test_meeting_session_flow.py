@@ -69,7 +69,7 @@ class MeetingFlow(unittest.TestCase):
         self.server.release = threading.Event()
         self.server.edit_started = threading.Event()
         self.server.release.set()
-        self.api = self.enterContext(TestClient(create_app(ProviderConfig())))
+        self.api = self.enterContext(TestClient(create_app(ProviderConfig(), history_path=None)))
         self.host, self.guest, self.other = (str(uuid4()) for _ in range(3))
         self.path = "/api/meetings"
 

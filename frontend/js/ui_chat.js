@@ -33,6 +33,7 @@ import {
   normalizeInsights,
   normalizeSegmentKind,
   removeDocumentFromMeeting,
+  sameMeetingRound,
   setActiveInsightMessageId,
   store,
   upsertMessage,
@@ -341,15 +342,18 @@ export function createChatController({
   leaveBtn.style.color = "var(--g-red)";
   leaveBtn.append(icon("logOut"));
   leaveBtn.onclick = async () => {
-    const code = store.meeting?.code;
+    const meeting = store.meeting;
+    const code = meeting?.code;
+    leaveBtn.disabled = true;
+    if (!store.replay) store.leavingCode = code;
     await memoCtrl.flushSave().catch(() => {});
-    if (!code) {
+    if (!code || store.replay) {
+      leaveBtn.disabled = false;
       onLeaveToHome?.();
       return;
     }
-    leaveBtn.disabled = true;
     try {
-      await leaveMeeting(code);
+      await leaveMeeting(meeting);
     } catch {
       // Allow clean local exit even if already ended server-side
     } finally {
@@ -617,25 +621,25 @@ export function createChatController({
 
   async function uploadDrawerFiles(fileList) {
     const files = Array.from(fileList || []);
-    const code = store.meeting?.code;
-    if (!files.length || !code) return;
+    const meeting = store.meeting;
+    if (!files.length || !meeting) return;
     for (const file of files) {
-      if (store.meeting?.code !== code) return;
+      if (!sameMeetingRound(store.meeting, meeting)) return;
       const entry = { filename: file.name, size_bytes: file.size };
       drawerUploads.add(entry);
       renderDocsDrawer();
       try {
-        const doc = await uploadDocument(file, code);
-        if (store.meeting?.code !== code) return;
+        const doc = await uploadDocument(file, meeting);
+        if (!sameMeetingRound(store.meeting, meeting)) return;
         addDocumentToMeeting(doc);
         showToast?.(t("chat.fileAdded", { name: doc.filename }), "success");
       } catch (err) {
-        if (store.meeting?.code === code) {
+        if (sameMeetingRound(store.meeting, meeting)) {
           showToast?.(err.message || t("chat.uploadFailed", { name: file.name }), "error");
         }
       } finally {
         drawerUploads.delete(entry);
-        if (activeDrawer === "docs" && store.meeting?.code === code) renderDocsDrawer();
+        if (activeDrawer === "docs" && sameMeetingRound(store.meeting, meeting)) renderDocsDrawer();
       }
     }
   }
@@ -686,8 +690,8 @@ export function createChatController({
   function teardownSideSession() {
     const prev = sideSession;
     sideSession = null;
-    if (prev?.id && prev?.code) {
-      closeSideChat(prev.code, prev.id).catch(() => {});
+    if (prev?.id && prev?.meeting) {
+      closeSideChat(prev.meeting, prev.id).catch(() => {});
     }
     sideLabels.clear();
     sideLog.replaceChildren();
@@ -715,7 +719,7 @@ export function createChatController({
   }
 
   function paintComposer() {
-    const ended = store.meeting?.status === "ended" || !!store.meetingEndedReason;
+    const ended = store.replay || store.meeting?.status === "ended" || !!store.meetingEndedReason;
     composerInput.disabled = ended;
     composerSendBtn.disabled = ended || !composerInput.value.trim();
   }
@@ -743,7 +747,7 @@ export function createChatController({
     e.preventDefault();
     const meeting = store.meeting;
     const text = composerInput.value.trim();
-    if (!meeting || !text || meeting.status === "ended") return;
+    if (!meeting || !text || store.replay || meeting.status === "ended") return;
 
     const request_id = generateRequestId();
     composerInput.value = "";
@@ -763,7 +767,8 @@ export function createChatController({
     renderMessages({ forceScroll: true });
 
     try {
-      const res = await sendSessionMessage(meeting.code, { text, request_id });
+      const res = await sendSessionMessage(meeting, { text, request_id });
+      if (!sameMeetingRound(store.meeting, meeting)) return;
       const confirmed = res?.message || res;
       if (confirmed && (confirmed.id || confirmed.original)) {
         upsertMessage(confirmed);
@@ -772,6 +777,7 @@ export function createChatController({
         renderMessages();
       }
     } catch (err) {
+      if (!sameMeetingRound(store.meeting, meeting)) return;
       store.pendingMessages.delete(request_id);
       composerInput.value = text;
       resizeTextarea(composerInput, 132);
@@ -819,7 +825,7 @@ export function createChatController({
     teardownSideSession();
 
     const session = {
-      code: meeting.code,
+      meeting,
       id: null,
       waiting: true,
       target,
@@ -838,7 +844,7 @@ export function createChatController({
     );
 
     try {
-      const res = await openSideChat(meeting.code, {
+      const res = await openSideChat(meeting, {
         message_id: target.message_id,
         view: target.view,
         selection: target.selection,
@@ -847,14 +853,14 @@ export function createChatController({
 
       const returnedId = res.side_id || res.id;
       if (sideSession !== session) {
-        if (returnedId) closeSideChat(meeting.code, returnedId).catch(() => {});
+        if (returnedId) closeSideChat(meeting, returnedId).catch(() => {});
         return;
       }
       session.id = returnedId;
 
       if (autoQuestion && returnedId) {
         // Immediately follow up with the clicked recommended question!
-        const followRes = await sendSideMessage(meeting.code, returnedId, {
+        const followRes = await sendSideMessage(meeting, returnedId, {
           text: autoQuestion,
         });
         if (sideSession !== session) return;
@@ -951,7 +957,7 @@ export function createChatController({
     const thinking = appendSideThinking("chat.thinking");
 
     try {
-      const res = await sendSideMessage(session.code, session.id, { text });
+      const res = await sendSideMessage(session.meeting, session.id, { text });
       if (sideSession !== session) return;
       thinking.remove();
       appendSideMsg(res.reply || "", "ai");
@@ -1199,12 +1205,13 @@ export function createChatController({
       );
       retryBtn.onclick = async () => {
         if (!store.meeting?.code || !msg.id || retryingIds.has(msg.id)) return;
+        const meeting = store.meeting;
         retryingIds.add(msg.id);
         renderMessages();
         try {
-          const res = await retrySessionMessage(store.meeting.code, msg.id);
+          const res = await retrySessionMessage(meeting, msg.id);
           const updated = res?.message || res;
-          if (updated && updated.id) upsertMessage(updated);
+          if (sameMeetingRound(store.meeting, meeting) && updated?.id) upsertMessage(updated);
         } catch (err) {
           showToast?.(err.message || t("chat.translationFailed"), "error");
         } finally {
@@ -1658,7 +1665,7 @@ export function createChatController({
       "peer-avatar-dot" +
       (isEnded ? " is-left" : peerOnline ? "" : " is-offline");
 
-    peerNameEl.textContent = isEnded
+    peerNameEl.textContent = store.replay ? (peer.display_name || t("history.review")) : isEnded
       ? t("chat.left")
       : peerOnline
         ? t("chat.online")
@@ -1690,14 +1697,24 @@ export function createChatController({
     rightLangSwitcher.sync();
     mobileLangSwitcher.sync();
 
+    const exitLabel = t(store.replay ? "chat.home" : "chat.leave");
+    for (const control of [leaveBtn, mobileLeaveBtn]) {
+      control.title = control.ariaLabel = exitLabel;
+      control.style.color = store.replay ? "var(--ink-secondary)" : "var(--g-red)";
+      control.replaceChildren(icon(store.replay ? (currentLocale() === "ar" ? "chevronRight" : "chevronLeft") : "logOut"));
+    }
     composerLangTag.textContent = langLabel(myLang);
-    composerInput.placeholder = isEnded
+    composerInput.placeholder = store.replay ? t("history.readOnly") : isEnded
       ? t("chat.ended")
       : t("chat.composer", { lang: langLabel(myLang) });
     paintComposer();
   }
 
   function renderBanner() {
+    if (store.replay) {
+      banner.hidden = true;
+      return;
+    }
     const isEnded = store.meeting?.status === "ended" || !!store.meetingEndedReason;
     if (isEnded) {
       banner.hidden = false;
@@ -1784,7 +1801,8 @@ export function createChatController({
   }
 
   function renderDocsDrawer() {
-    const docs = store.meeting?.documents || [];
+    const meeting = store.meeting;
+    const docs = meeting?.documents || [];
     const focused = drawerDocsList.contains(document.activeElement)
       ? [...drawerDocsList.querySelectorAll("button")].indexOf(document.activeElement) : -1;
     drawerDocsList.replaceChildren();
@@ -1811,7 +1829,8 @@ export function createChatController({
           },
           onRemove: async (d) => {
             try {
-              if (d.doc_id) await deleteDocument(d.doc_id);
+              if (d.doc_id) await deleteDocument(d.doc_id, meeting);
+              if (!sameMeetingRound(store.meeting, meeting)) return;
               removeDocumentFromMeeting(d.doc_id || d.id);
               showToast?.(t("chat.removed"), "info");
             } catch (err) {
@@ -1878,7 +1897,7 @@ export function createChatController({
     renderBanner();
 
     if (topic === "all" || topic === "meeting" || topic === "documents") {
-      rightTabs.syncDocuments(store.meeting.code, store.meeting.documents);
+      rightTabs.syncDocuments(store.meeting, store.meeting.documents);
     }
 
     if (topic === "documents") {
