@@ -165,6 +165,39 @@ body.hero-active .sitehead .workspace-link {
   isolation: isolate;
 }
 
+.rb-orbits {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(62vw, 900px);
+  aspect-ratio: 1;
+  z-index: 0;
+  opacity: calc(var(--orbit-progress, 0) * var(--orbit-fade, 1) * .62);
+  transform: translate(-50%, -50%) scale(calc(.72 + var(--orbit-progress, 0) * .28));
+  pointer-events: none;
+}
+
+.rb-orbits i {
+  position: absolute;
+  inset: 11%;
+  border: 1px solid rgba(75, 157, 201, .25);
+  border-radius: 50%;
+  box-shadow: 0 0 24px rgba(158, 220, 255, .055);
+  transform: rotate(calc(var(--orbit-progress, 0) * 18deg));
+}
+
+.rb-orbits i:nth-child(2) {
+  inset: 25%;
+  border-style: dashed;
+  opacity: .72;
+  transform: rotate(calc(var(--orbit-progress, 0) * -28deg));
+}
+
+.rb-orbits i:nth-child(3) {
+  inset: 39%;
+  opacity: .52;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -220,6 +253,7 @@ body.hero-active .sitehead .workspace-link {
 .ripple-glyph {
   transform-origin: center;
   will-change: transform, opacity;
+  text-shadow: var(--ghost-x, 0) var(--ghost-y, 0) 3px rgba(75, 157, 201, .2), calc(var(--ghost-x, 0) * 1.8) calc(var(--ghost-y, 0) * 1.8) 7px rgba(158, 220, 255, .1);
 }
 
 .word-gap { width: .32em; }
@@ -270,9 +304,9 @@ body.hero-active .sitehead .workspace-link {
   position: absolute;
   inset: 11svh 2vw 8svh;
   z-index: 4;
-  opacity: var(--cards-progress, 0);
+  opacity: 1;
   pointer-events: none;
-  transform: translateY(calc(30px - var(--cards-progress, 0) * 30px));
+  transform: none;
 }
 
 .explain-card {
@@ -282,11 +316,14 @@ body.hero-active .sitehead .workspace-link {
   grid-template-columns: 106px 1fr;
   gap: 22px;
   color: var(--ink);
+  opacity: var(--card-progress, 0);
+  filter: blur(calc((1 - var(--card-progress, 0)) * 4px));
+  transition: filter .1s linear;
 }
 
-.explain-card:nth-child(1) { left: 0; top: 5%; }
-.explain-card:nth-child(2) { right: 0; top: 11%; }
-.explain-card:nth-child(3) { right: 4%; bottom: 0; }
+.explain-card:nth-child(1) { left: 0; top: 5%; transform: translate3d(calc((1 - var(--card-progress, 0)) * 18px), calc((1 - var(--card-progress, 0)) * 12px), 0); }
+.explain-card:nth-child(2) { right: 0; top: 11%; transform: translate3d(calc((1 - var(--card-progress, 0)) * -18px), calc((1 - var(--card-progress, 0)) * 12px), 0); }
+.explain-card:nth-child(3) { right: 4%; bottom: 0; transform: translate3d(calc((1 - var(--card-progress, 0)) * -14px), calc((1 - var(--card-progress, 0)) * 20px), 0); }
 
 .card-label {
   padding-top: 5px;
@@ -406,6 +443,45 @@ body .st-memo {
   transform: translateY(-50%);
 }
 
+.scene-rail::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 8px;
+  bottom: 8px;
+  right: 6px;
+  width: 1px;
+  background: rgba(0, 0, 0, .1);
+}
+
+.scene-rail.scene-rail-on-dark::before { background: rgba(247, 247, 242, .13); }
+
+.scene-rail-indicator {
+  position: absolute;
+  right: 4px;
+  top: calc(8px + var(--rail-progress, 0) * (100% - 16px));
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--hero-blue);
+  box-shadow: 0 0 9px rgba(158, 220, 255, .75);
+  transform: translateY(-50%);
+  transition: top .1s linear;
+}
+
+.scene-rail-pulse .scene-rail-indicator::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--hero-blue);
+  border-radius: inherit;
+  animation: rail-pulse .7s ease-out;
+}
+
+@keyframes rail-pulse {
+  to { opacity: 0; transform: scale(3.2); }
+}
+
 .scene-rail button {
   display: flex;
   align-items: center;
@@ -494,6 +570,9 @@ body .st-memo {
 @media (pointer: coarse), (prefers-reduced-motion: reduce) {
   .liquid-cursor,
   .liquid-surface { display: none !important; }
+  .rb-orbits { opacity: .16; transform: translate(-50%, -50%); }
+  .ripple-glyph { text-shadow: none; }
+  .explain-card { filter: none; transform: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -534,9 +613,9 @@ body .st-memo {
 /* Quiet scene motion: the reference stylesheet's lift, settle and line-draw language. */
 @media (prefers-reduced-motion: no-preference) {
   html.scene-motion-ready .cf-stage .cf-title.motion-item {
-    opacity: 0;
-    clip-path: inset(0 0 22% 0);
-    transform: translate3d(0, 30px, 0) scale(.96);
+    opacity: 1;
+    clip-path: inset(0);
+    transform: none;
     transform-origin: left bottom;
     transition: opacity .72s ease, transform .86s cubic-bezier(.18, .72, .2, 1), clip-path .86s ease;
   }
@@ -549,10 +628,10 @@ body .st-memo {
 
   html.scene-motion-ready .cf-flow.cf-animate .cf-case.motion-item,
   html.scene-motion-ready .cf-flow .cf-case.motion-item {
-    opacity: 0;
+    opacity: 1;
     animation: none;
-    clip-path: inset(0 0 9% 0);
-    transform: translate3d(0, 42px, 0) rotate(var(--motion-tilt, .5deg)) scale(.985);
+    clip-path: inset(0);
+    transform: none;
     transform-origin: 50% 20%;
     background-image: linear-gradient(90deg, var(--hero-blue), var(--hero-blue));
     background-repeat: no-repeat;
@@ -576,8 +655,8 @@ body .st-memo {
 
   html.scene-motion-ready .st-terms .motion-item,
   html.scene-motion-ready .st-memo .motion-item {
-    opacity: 0;
-    transform: translate3d(0, 30px, 0) scale(.975);
+    opacity: 1;
+    transform: none;
     transform-origin: left center;
     transition: opacity .7s ease, transform .86s cubic-bezier(.18, .72, .2, 1);
     transition-delay: var(--motion-delay, 0ms);
@@ -604,5 +683,42 @@ body .st-memo {
 
   html.scene-motion-ready .st-memo .st-record-row.motion-item.motion-in {
     transform: none;
+  }
+
+  @supports (animation-timeline: view()) {
+    html.scene-motion-ready .cf-stage .cf-title.motion-item {
+      animation: scene-title-view linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 28%;
+    }
+
+    html.scene-motion-ready .cf-flow.cf-animate .cf-case.motion-item,
+    html.scene-motion-ready .cf-flow .cf-case.motion-item {
+      animation: scene-card-view linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 22%;
+    }
+
+    html.scene-motion-ready .st-terms .motion-item,
+    html.scene-motion-ready .st-memo .motion-item {
+      animation: scene-detail-view linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
+    }
+  }
+
+  @keyframes scene-title-view {
+    from { opacity: .38; clip-path: inset(0 0 20% 0); transform: translate3d(0, 30px, 0) scale(.965); }
+    to { opacity: 1; clip-path: inset(0); transform: none; }
+  }
+
+  @keyframes scene-card-view {
+    from { opacity: .38; clip-path: inset(0 0 8% 0); transform: translate3d(0, 38px, 0) rotate(var(--motion-tilt, .5deg)) scale(.987); }
+    to { opacity: 1; clip-path: inset(0); transform: none; }
+  }
+
+  @keyframes scene-detail-view {
+    from { opacity: .44; transform: translate3d(0, 26px, 0) scale(.98); }
+    to { opacity: 1; transform: none; }
   }
 }

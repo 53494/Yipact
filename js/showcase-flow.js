@@ -1,6 +1,7 @@
 (function () {
   const section = document.querySelector('.opening.read-between');
   const quote = section?.querySelector('.quote-text');
+  const cards = Array.from(section?.querySelectorAll('.explain-card') || []);
   if (!section || !quote) return;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -103,6 +104,8 @@
       const rotation = Math.sin(angle * 3.2) * spread * 17;
       glyph.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(${rotation.toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
       glyph.style.opacity = String(1 - raw * .82);
+      glyph.style.setProperty('--ghost-x', `${(-Math.cos(angle) * spread * 13).toFixed(1)}px`);
+      glyph.style.setProperty('--ghost-y', `${(-Math.sin(angle) * spread * 10).toFixed(1)}px`);
     });
   }
 
@@ -132,13 +135,24 @@
       const travel = Math.max(1, rect.height - window.innerHeight);
       const progress = clamp(-rect.top / travel);
       const focusProgress = smooth((progress - .42) / .3);
-      const cardsProgress = smooth((progress - .64) / .36);
+      const cardsProgress = smooth((progress - .58) / .4);
+      const orbitProgress = smooth((progress - .13) / .35);
+      const orbitFade = 1 - smooth((progress - .78) / .18);
       section.style.setProperty('--focus-progress', focusProgress.toFixed(4));
       section.style.setProperty('--cards-progress', cardsProgress.toFixed(4));
+      section.style.setProperty('--orbit-progress', orbitProgress.toFixed(4));
+      section.style.setProperty('--orbit-fade', orbitFade.toFixed(4));
+      cards.forEach((card, index) => {
+        const cardProgress = smooth((progress - (.57 + index * .105)) / .17);
+        card.style.setProperty('--card-progress', cardProgress.toFixed(4));
+      });
       spreadGlyphs(progress);
     } else {
       section.style.setProperty('--focus-progress', '1');
       section.style.setProperty('--cards-progress', '1');
+      section.style.setProperty('--orbit-progress', '1');
+      section.style.setProperty('--orbit-fade', '.35');
+      cards.forEach(card => card.style.setProperty('--card-progress', '1'));
     }
     updateNavigation();
   }
@@ -200,10 +214,16 @@
     rail.appendChild(button);
     return button;
   });
+  const indicator = document.createElement('span');
+  indicator.className = 'scene-rail-indicator';
+  indicator.setAttribute('aria-hidden', 'true');
+  rail.appendChild(indicator);
   document.body.appendChild(rail);
 
   function paint() {
     frame = 0;
+    const range = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    rail.style.setProperty('--rail-progress', String(Math.max(0, Math.min(1, window.scrollY / range))));
     const probe = window.innerHeight * .48;
     let nextIndex = 0;
     let nearest = Infinity;
@@ -228,6 +248,9 @@
       else button.removeAttribute('aria-current');
     });
     rail.classList.toggle('scene-rail-on-dark', chapters[activeIndex].dark);
+    rail.classList.remove('scene-rail-pulse');
+    void rail.offsetWidth;
+    rail.classList.add('scene-rail-pulse');
   }
 
   function schedule() {
@@ -288,15 +311,27 @@
   function enable() {
     if (!motion.matches || observer) return;
     const items = collectItems();
-    root.classList.add('scene-motion-ready');
+    if (!('IntersectionObserver' in window)) {
+      items.forEach(item => item.classList.add('motion-in'));
+      return;
+    }
+    const inViewport = item => {
+      const rect = item.getBoundingClientRect();
+      return rect.bottom > 0 && rect.top < window.innerHeight;
+    };
+    items.forEach(item => item.classList.toggle('motion-in', inViewport(item)));
     observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('motion-in');
-        observer?.unobserve(entry.target);
+        entry.target.classList.toggle('motion-in', entry.isIntersecting);
       });
-    }, { threshold: .12, rootMargin: '0px 0px -8% 0px' });
-    requestAnimationFrame(() => items.forEach(item => observer?.observe(item)));
+    }, { threshold: .1, rootMargin: '4% 0px -7% 0px' });
+    items.forEach(item => observer.observe(item));
+    root.classList.add('scene-motion-ready');
+    requestAnimationFrame(() => {
+      items.forEach(item => {
+        if (inViewport(item)) item.classList.add('motion-in');
+      });
+    });
   }
 
   function reset() {
