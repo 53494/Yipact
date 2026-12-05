@@ -2,6 +2,7 @@
 import re
 
 from backend.core.schemas import DocumentChunkRange, DocumentView
+from backend.control_service.meeting_code import split_round
 from .indexer import Document, TOKEN
 from .parser import line_number
 
@@ -10,7 +11,8 @@ def build_document_view(doc: Document) -> DocumentView:
     info = doc.info
     preview = doc.preview.copy()
     if doc.meeting_code:
-        preview["original_url"] = f"/api/meetings/{doc.meeting_code}/documents/{info.doc_id}/original"
+        code, round_id = split_round(doc.meeting_code)
+        preview["original_url"] = f"/api/meetings/{code}/documents/{info.doc_id}/original?round_id={round_id}"
     return DocumentView(
         doc_id=info.doc_id, filename=info.filename, size_bytes=info.size_bytes,
         file_type=doc.file_type, summary=info.summary, keywords=info.keywords,

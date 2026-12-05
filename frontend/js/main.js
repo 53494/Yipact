@@ -2,7 +2,7 @@
  * 译拍即合 Yipact — Application Bootstrap, WebSocket Orchestrator & Router
  */
 
-import { fetchBootstrap, getMeeting, SessionSocket } from "./api.js";
+import { fetchAccount, fetchBootstrap, getMeeting, getReplay, SessionSocket } from "./api.js";
 import { loadLocale, setLocale, t } from "./i18n.js";
 import { el } from "./icons.js";
 import {
@@ -10,6 +10,7 @@ import {
   emit,
   initTheme,
   removeDocumentFromMeeting,
+  sameMeetingRound,
   setMeeting,
   setProfile,
   setView,
@@ -83,13 +84,14 @@ const socket = new SessionSocket({
     setWsState(status);
   },
   onEvent(type, payload) {
+    if (store.replay) return;
     switch (type) {
       case "pong":
         break;
 
       case "session.snapshot": {
         const snapshot = payload?.meeting || payload;
-        if (!snapshot?.code) break;
+        if (!sameMeetingRound(snapshot, store.meeting)) break;
         const prevView = store.view;
         setMeeting(snapshot);
         if (snapshot.status === "active") {
@@ -132,9 +134,10 @@ const socket = new SessionSocket({
         }
         // Refresh full snapshot quietly in background to guarantee synced state
         if (store.meeting?.code) {
-          getMeeting(store.meeting.code)
+          const meeting = store.meeting;
+          getMeeting(meeting)
             .then((snap) => {
-              if (store.meeting?.code === snap?.code) setMeeting(snap);
+              if (!store.replay && sameMeetingRound(store.meeting, snap)) setMeeting(snap);
             })
             .catch(() => {});
         }
@@ -156,6 +159,10 @@ const socket = new SessionSocket({
 
       case "meeting.ended": {
         if (!store.meeting) break;
+        if (store.leavingCode === store.meeting.code) {
+          socket.disconnect();
+          break;
+        }
         store.meeting.status = "ended";
         store.meetingEndedReason =
           t("ui.peerLeft");
@@ -198,28 +205,81 @@ const socket = new SessionSocket({
 });
 
 /* ==================== Navigation Helpers ==================== */
-function enterMeeting(snapshot) {
+const replayKey = "yipact_replay";
+const liveKey = "yipact_live_round";
+const identityKey = "yipact_identity_changed";
+let replayTimer;
+
+function refreshReplayTranslations(meeting) {
+  const translating = meeting.messages.filter(message => message.translation_status === "translating");
+  if (!translating.length) return;
+  replayTimer = setTimeout(async () => {
+    if (store.meeting !== meeting || !store.replay) return;
+    if (!document.hidden) {
+      try {
+        const snapshot = await getReplay(meeting);
+        if (store.meeting !== meeting || !store.replay) return;
+        const pendingIds = new Set(translating.map(message => message.id));
+        for (const message of snapshot.messages || []) {
+          if (pendingIds.has(message.id) && message.translation_status !== "translating") upsertMessage(message);
+        }
+      } catch { /* Retry while this replay is open. */ }
+    }
+    if (store.meeting === meeting && store.replay) refreshReplayTranslations(meeting);
+  }, 4000);
+}
+
+function enterMeeting(snapshot, { replay = false } = {}) {
   if (!snapshot?.code) return;
-  const isSameMeeting = store.meeting?.code === snapshot.code;
-  if (!isSameMeeting) {
-    chatCtrl.resetSessionUi();
-  }
+  clearTimeout(replayTimer);
+  const isSameMeeting = sameMeetingRound(store.meeting, snapshot) && store.replay === replay;
+  socket.disconnect();
+  if (!isSameMeeting) chatCtrl.resetSessionUi();
+  store.replay = replay;
+  try {
+    const key = replay ? replayKey : liveKey;
+    sessionStorage.removeItem(replay ? liveKey : replayKey);
+    if (store.user || !replay) sessionStorage.setItem(key, JSON.stringify({
+      user: store.user?.id || store.clientId, code: snapshot.code, round_id: snapshot.round_id,
+    }));
+  } catch { /* Refresh recovery is optional when storage is unavailable. */ }
   setMeeting(snapshot);
-  if (snapshot.status === "waiting") {
+  if (!replay && snapshot.status === "waiting") {
     setView("waiting");
   } else {
     setView("chat");
-    setTimeout(() => chatCtrl.focusComposer(), 240);
+    if (!replay) setTimeout(() => chatCtrl.focusComposer(), 240);
   }
-  socket.connect(snapshot.code);
+  if (replay) {
+    refreshReplayTranslations(store.meeting);
+  } else socket.connect(snapshot);
 }
 
 function leaveToHome() {
+  clearTimeout(replayTimer);
   socket.disconnect();
+  store.replay = false;
+  store.leavingCode = null;
+  try { sessionStorage.removeItem(replayKey); sessionStorage.removeItem(liveKey); } catch {}
   chatCtrl.resetSessionUi();
   closeSettingsModal();
   setMeeting(null);
   setView("home");
+}
+
+let reloading = false;
+function reloadIdentity(broadcast = false) {
+  if (reloading) return;
+  reloading = true;
+  document.body.hidden = true;
+  socket.disconnect();
+  try {
+    sessionStorage.removeItem(replayKey);
+    sessionStorage.removeItem(liveKey);
+    sessionStorage.removeItem("yipact_client_id");
+    if (broadcast) localStorage.setItem(identityKey, String(Date.now()) + Math.random());
+  } catch {}
+  location.reload();
 }
 
 /* ==================== Initialize Controllers ==================== */
@@ -228,6 +288,7 @@ const homeCtrl = createHomeController({
   waitingEl: viewWaiting,
   openSettings,
   onEnterMeeting: enterMeeting,
+  onIdentityChange: () => reloadIdentity(true),
   onLeaveToHome: leaveToHome,
   showToast,
 });
@@ -266,7 +327,10 @@ subscribe((topic) => {
 async function bootstrap() {
   syncViewVisibility();
   try {
-    const data = await fetchBootstrap();
+    const [account, data] = await Promise.all([fetchAccount().catch(() => null), fetchBootstrap()]);
+    store.user = account?.user || null;
+    store.accountReady = true;
+    emit("account");
     if (data.languages && Object.keys(data.languages).length > 0) {
       store.languages = data.languages;
     }
@@ -274,10 +338,32 @@ async function bootstrap() {
       await setProfile(data.profile);
     }
 
-    // Automatic refresh recovery: restore Waiting Room or Active Chat seamlessly!
+    const identity = store.user?.id || store.clientId;
+    for (const key of [replayKey, liveKey]) {
+      let saved;
+      try { saved = JSON.parse(sessionStorage.getItem(key)); } catch {}
+      if (saved?.user !== identity || !/^\d{9}$/.test(saved.code)) continue;
+      const replay = key === replayKey;
+      if (replay && !store.user) continue;
+      // Older replay bookmarks predate continuations under the same public code.
+      if (replay && saved.round_id == null) saved.round_id = 1;
+      if (!Number.isSafeInteger(saved.round_id) || saved.round_id < 1) continue;
+      try {
+        const snapshot = await (replay ? getReplay(saved) : getMeeting(saved));
+        if (snapshot.status === "ended" && store.user) enterMeeting(snapshot, { replay: true });
+        else if (!replay && snapshot.status !== "ended") enterMeeting(snapshot);
+        else leaveToHome();
+      } catch (err) {
+        if (err.status === 403 || err.status === 404) {
+          try { sessionStorage.removeItem(key); } catch {}
+        }
+        showToast(err.message, "error");
+      }
+      return;
+    }
     if (data.active_meeting?.code) {
       try {
-        const snapshot = await getMeeting(data.active_meeting.code);
+        const snapshot = await getMeeting(data.active_meeting);
         if (snapshot && snapshot.status !== "ended") {
           enterMeeting(snapshot);
           return;
@@ -290,10 +376,30 @@ async function bootstrap() {
     setView("home");
     homeCtrl.render();
   } catch (err) {
+    store.accountReady = true;
+    emit("account");
     console.error("[Yipact bootstrap failed]", err);
     showToast(err.message || t("error.network"), "error", 5000);
   }
 }
+
+let checkingIdentity = false;
+async function recheckIdentity() {
+  if (!store.accountReady || document.hidden || reloading || checkingIdentity) return;
+  checkingIdentity = true;
+  try {
+    const account = await fetchAccount();
+    if ((account.user?.id || null) !== (store.user?.id || null)) reloadIdentity();
+  } catch { /* An unavailable service is retried on focus. */ }
+  finally { checkingIdentity = false; }
+}
+window.addEventListener("storage", event => { if (event.key === identityKey) reloadIdentity(); });
+window.addEventListener("yipact-session-expired", () => reloadIdentity());
+window.addEventListener("focus", recheckIdentity);
+document.addEventListener("visibilitychange", recheckIdentity);
+setInterval(() => { if (store.user) recheckIdentity(); }, 60000);
+window.addEventListener("pagehide", event => { if (event.persisted) document.body.hidden = true; });
+window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 
 window.addEventListener("beforeunload", () => {
   socket.disconnect();

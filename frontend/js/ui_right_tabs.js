@@ -1,6 +1,7 @@
 import { createLocaleBindings } from "./i18n.js";
 import { localizeError, fetchDocumentContent } from "./api.js";
 import { el, icon } from "./icons.js";
+import { sameMeetingRound } from "./state.js";
 import { renderDocumentView } from "./ui_doc_viewer.js";
 
 const fileIcons = { csv: "table", md: "markdown", json: "code", docx: "notebook" };
@@ -36,7 +37,7 @@ export function createRightTabs({
   bar.append(tabs, manage);
   pane.replaceChildren(bar, notesPanel, viewer);
 
-  let meetingCode = "";
+  let meeting = null;
   let activeId = null;
   let revision = 0;
   let releaseView;
@@ -93,7 +94,7 @@ export function createRightTabs({
     const requestRevision = revision;
     let request = content.get(id);
     if (!request) {
-      request = fetchDocumentContent(meetingCode, id);
+      request = fetchDocumentContent(meeting, id);
       content.set(id, request);
     }
     const loading = statusLabels.node("p", "doc-status", "chat.fileLoading");
@@ -120,10 +121,10 @@ export function createRightTabs({
     }
   }
 
-  function syncDocuments(code, documents) {
-    if (meetingCode !== code) {
+  function syncDocuments(snapshot, documents) {
+    if (!sameMeetingRound(meeting, snapshot)) {
       reset();
-      meetingCode = code;
+      meeting = snapshot;
     }
     const live = new Set();
     for (const doc of documents) {
@@ -173,7 +174,7 @@ export function createRightTabs({
   }
 
   function reset() {
-    meetingCode = "";
+    meeting = null;
     content.clear();
     fileTabs.clear();
     files.replaceChildren();

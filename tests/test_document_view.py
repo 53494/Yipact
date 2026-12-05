@@ -37,7 +37,7 @@ class DocumentViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(view.full_text[span["start_offset"]:span["end_offset"]], "deposit")
         x, y, w, h = span["box"]
         self.assertTrue(0 <= x < x + w <= 1 and 0 <= y < y + h <= 1)
-        self.assertEqual(view.preview["original_url"], f"/api/meetings/123456789/documents/{doc.info.doc_id}/original")
+        self.assertEqual(view.preview["original_url"], f"/api/meetings/123456789/documents/{doc.info.doc_id}/original?round_id=1")
         self.assertNotIn("preview", store.list_documents("123456789")[0])
 
     async def test_word_styles_and_merged_cells_keep_citable_paragraphs(self):
