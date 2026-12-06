@@ -1,132 +1,98 @@
-# 译拍即合 Yipact
+# Yipact
 
-**看懂潜台词、厘清交易条件，再把跨境生意谈稳。**
+**Read between the lines, clarify deal terms, and close cross-border business with confidence.**
 
-在线体验：[yipact.starseek.me](https://yipact.starseek.me) · 团队：平译近人
+**English** | [简体中文](./README.zh-CN.md)
 
----
-
-## 为什么做这个项目
-
-做外贸或跨境合作时，双方真正聊岔的地方，往往不是哪个英文单词不认识，而是字面意思翻对了，生意上的条件却理解偏了。
-
-比如买方发来一句：*"Our PO is still under approval. Could you reserve capacity for us in the meantime? We expect it to go through soon."* 普通翻译工具会顺畅地译成“采购订单还在审批，能否先预留产能，预计很快通过”。字面没有任何问题，但如果刚入行的业务员真把产线排期锁死，一旦对方内部审批拖延、定金又没到账，空出来的排期损失只能自己承担。再比如对方顺口问能不能改走 *CIF Hamburg*，补了一句“那货物安全抵达之前都由你们负责，对吧”。字面翻译不会提醒你，按国际贸易惯例，CIF 下卖方虽然付到目的港的运费和保费，但货损风险在装运港装船那一刻就已经转移了。
-
-**译拍即合 Yipact** 想解决的就是这件事。我们做了一个面向跨境商务会谈的双语实时工作台，守住三条简单的原则：
-
-1. **主译文只忠于原话**：对方说了几分把握、带了什么前提条件，译文就保留几分，不让 AI 替说话人拍板，也不往原话里擅自塞数字和解释。
-2. **把弦外之音拆到旁边看**：专业术语解释、会前报价单里的对应条款、潜在风险和追问建议，只在接收方自己的界面上以母语旁注呈现。
-3. **边谈边把账记清**：每个人手边有一份仅自己可见的备忘录，谈妥了什么、还悬着哪几项未确认，随时记下或让 AI 从对话里理出来，谈完直接导出纪要，下次还能凭原会议码接着谈。
+Live Demo: [yipact.starseek.me](https://yipact.starseek.me) · Team: 平译近人 · Contact: [1650723167@qq.com](mailto:1650723167@qq.com)
 
 ---
 
-## 一场会谈是怎么进行的
+## Why Yipact
 
-下面顺着一场真实的太阳能储能灯（`SOL-800`）首批订单洽谈，看看供需双方在工作台里的实际配合。
+In cross-border trade and international negotiations, misunderstandings rarely come from missing vocabulary. More often, the literal translation is completely fluent, while the commercial terms behind the sentence are misread.
 
-> 不配置模型密钥也能先看完整交互：启动后打开工作台首页（`/app`），点击页面上的「使用示例」，可以直接在浏览器里体验这五个步骤的中英双视角演示。
+Suppose a buyer writes: *"Our PO is still under approval. Could you reserve capacity for us in the meantime? We expect it to go through soon."* A standard translator renders this accurately word for word—yet if a junior sales rep immediately locks production capacity without a deposit or a cutoff date, any internal delay on the buyer's side leaves the factory bearing the idle-line loss. Or suppose a buyer asks to switch to *CIF Hamburg* and adds, *"So you're responsible until the goods arrive safely, right?"* A literal translation will not warn you that under CIF, while the seller pays freight and minimum insurance to the destination port, risk of loss or damage transfers as soon as the goods are loaded on board at the port of shipment.
 
-### 1. 建房、挂入资料、凭码入场
+**译拍即合 Yipact** is a real-time bilingual negotiation workspace built for cross-border business conversations, guided by three principles:
 
-发起会谈的一方选好自己的语言，填上会谈主题，顺手把这单的会议简报、报价表或产品规格书拖进去（支持 `.txt`、`.md`、`.csv`、`.json`、`.docx`、`.pdf`）。系统生成九位会议码的同时，会在后台抽好文档摘要与检索片段。另一方打开页面输入会议码、选好自己的阅读语言即可加入。目前内置了简体中文、繁体中文、粤语、英语、日语、韩语、阿拉伯语、法语、德语、西班牙语 10 种语言。
+1. **Faithful primary translations**: Preserve the speaker's exact level of certainty, conditions, and caveats—never let AI commit on someone's behalf or inject unstated numbers into the translated message.
+2. **Subtext and risks on the side**: Trade terminology definitions, relevant clauses from pre-meeting documents, risk alerts, and suggested follow-up questions appear privately in each participant's own language.
+3. **Clear deal tracking as you talk**: Each participant has a private memo to record agreed items and open questions—or let AI organize them from the conversation—then export meeting minutes and resume the same meeting code in future rounds.
 
-| 供方创建会话并挂入资料 | 生成九位会议码与资料预检 | 买方输入会议码并选定语言 |
+---
+
+## How a Meeting Works
+
+Below is a walkthrough of a first-order negotiation for solar energy-storage lamps (`SOL-800`), showing how both sides collaborate in the workspace.
+
+> **Try it without configuring an API key:** After starting the app, open the workspace (`/app`) and click **Product walkthrough** to experience all five steps from both Chinese and English perspectives directly in your browser.
+
+### 1. Create a Room, Attach Files, and Join by Code
+
+The host selects their language, sets a meeting topic, and drops in relevant briefs, price sheets, or product specs (supports `.txt`, `.md`, `.csv`, `.json`, `.docx`, and `.pdf`). Yipact generates a 9-digit meeting code while indexing the files in the background. The partner enters the code, picks their preferred reading language, and joins immediately. Ten languages are supported out of the box: Simplified Chinese, Traditional Chinese, Cantonese, English, Japanese, Korean, Arabic, French, German, and Spanish.
+
+| Host creates a room & attaches files | 9-digit meeting code & file indexing | Partner joins with code & language |
 | :---: | :---: | :---: |
-| ![中文用户创建会话](frontend/js/assets/demo/step1/zh-create.png) | ![等待对方加入](frontend/js/assets/demo/step1/zh-waiting.png) | ![英文用户加入会话](frontend/js/assets/demo/step1/en-join.png) |
+| ![Create meeting](frontend/js/assets/demo/step1/zh-create.png) | ![Waiting for partner](frontend/js/assets/demo/step1/zh-waiting.png) | ![Join meeting](frontend/js/assets/demo/step1/en-join.png) |
 
-### 2. 各说母语，三栏工作台同步推进
+### 2. Speak Your Own Language in a Three-Pane Workspace
 
-进入房间后，双方各自用母语输入。自己发出的原话立即上屏；收到对方消息时，系统按接收方所选语言生成译文和旁注（演示录屏：[中文视角收发消息](frontend/js/assets/demo/step2/zh-messages.mp4) · [英文视角收发消息](frontend/js/assets/demo/step2/en-messages.mp4)）。
+Once inside the room, each side types in their native language. Your own messages appear right away; incoming messages are translated into your chosen reading language along with private annotations (demo videos: [English view](frontend/js/assets/demo/step2/en-messages.mp4) · [Chinese view](frontend/js/assets/demo/step2/zh-messages.mp4)).
 
-桌面端工作台默认按左六右四排布，中间与右侧的分栏条都可以自由拖拽调整比例：
+On desktop, the workspace defaults to a 60/40 split with draggable dividers:
 
-- **左侧是对话流**：只给“收到的译文”打标记，自己发出的消息保持原貌，不打断正常聊天节奏。
-- **右上是备注与会议资料标签栏**：固定保留一个「备注」页，同时把本场上传的所有资料挂成并排的只读文件标签。鼠标移到左侧某句译文或点击气泡下的「查看备注」，右上角会自动滚到这句话对应的四项拆解：**潜台词**、**风险提示**、**建议追问**、**待确认**。如果只是日常寒暄、没有需要提醒的风险，对应项自动留空，不硬凑字数。
-- **右下是私人备忘录**：支持实时 Markdown 排版与 `==荧光高亮==`，内容仅本人可见。
+- **Left — Bilingual conversation**: Annotations only appear on incoming translated messages, keeping your own outgoing messages clean and natural.
+- **Top right — Notes & Meeting files tabs**: Keeps a pinned **Notes** tab alongside read-only tabs for every uploaded document. Hovering over a translated message or clicking **View notes** scrolls to its four-part breakdown: **Implied meaning**, **Risks**, **Suggested questions**, and **To clarify**. Routine small talk leaves unnecessary fields blank rather than forcing filler text.
+- **Bottom right — Personal memo**: Private to you, with live Markdown formatting and `==highlight==` support.
 
-**中文供方视角**：收到买方关于改用 `CIF 汉堡` 和 `预留产能` 的消息后，右上角直接点出把 CIF 当成“安全抵达前均由卖方负责”的责任错位风险，并给出三条可点击的追问方向。
+**English buyer view**: All UI labels, file citations, and four-part notes are presented in English. When the supplier quotes `USD 28.50`, the right pane flags that this price is tied to `1,000 units of the standard configuration, FOB Shenzhen` and reminds the buyer to verify quote validity.
 
-![中文供方工作台视角](frontend/js/assets/demo/step3/zh-annotations.png)
+![English buyer workspace view](frontend/js/assets/demo/step3/en-annotations.png)
 
-**英文买方视角**：同一场会谈里，买方界面、文件引用说明与四项备注全部以英文呈现。供方报出 `USD 28.50` 单价时，右侧同步提醒该价格绑定了 `1,000 台标准配置 + FOB 深圳` 的前提以及报价有效期。
+**Chinese supplier view**: When the buyer asks to switch to `CIF Hamburg` and `reserve capacity`, the right pane flags the responsibility mismatch around CIF risk transfer and surfaces three clickable follow-up questions in Chinese.
 
-![英文买方工作台视角](frontend/js/assets/demo/step3/en-annotations.png)
+![Chinese supplier workspace view](frontend/js/assets/demo/step3/zh-annotations.png)
 
-### 3. 译文里的三类标记与原文回溯
+### 3. Three Inline Annotations & Source-Document Jump
 
-为了看一眼就知道某处标记是什么意思，译文内部按性质分成了三种样式：
+Inline annotations use three distinct visual styles so you can tell at a glance what needs attention:
 
-**专业术语（蓝底加粗）**：结合当前上下文给出术语解释，避免双方对同一缩写理解不一。例如下图点开 `采购订单`，除了说明 PO 的含义，还会结合原话提醒该订单仍在买方内部审批、尚未签发。
+**Term definition (bold blue pill)**: Explains trade terms in context so both sides share the same definition. For example, clicking `CIF` clarifies that the seller arranges freight and minimum insurance to the destination port, while risk transfers on board at the port of shipment.
 
-![专业术语解释卡片](frontend/js/assets/demo/step4/zh-term.png)
+![Term definition card](frontend/js/assets/demo/step4/en-term.png)
 
-**资料引用（黄色荧光）**：当发言涉及会前资料里的价格、起订量、排期或付款条款时，系统只把对应的短词组标黄，附上文件依据。点击卡片上的「查看原文位置」，右上角会自动切到那份文档标签并滚到对应位置：PDF 自动翻页并高亮原句，Word 定位到原表格单元格，CSV 保留原始列与单元格内换行，省去来回翻附件核对数字的时间。
+**Cited files (yellow highlight)**: When a message touches pricing, MOQ, schedules, or payment clauses from uploaded files, only the relevant phrase is highlighted with its source reference. Clicking **Go to source** switches to the document tab and jumps straight to the exact passage—turning to and highlighting the exact PDF sentence, locating the original Word table cell, or preserving CSV columns and line breaks.
 
-![资料引用与原文回溯卡片](frontend/js/assets/demo/step4/zh-source.png)
+![Cited files and jump-to-source card](frontend/js/assets/demo/step4/en-source.png)
 
-**重点语段（蓝色虚线下划线）**：标出承诺强度、模糊时间点或条件省略。比如下图点出对方只说了“预计很快通过”，并没有给出确切的审批截止日期。
+**Phrase explanation (blue dashed underline)**: Highlights commitment strength, vague timelines, or omitted conditions—for example, noting that `CIF Hamburg` has not yet been quoted.
 
-![重点语段表达解释卡片](frontend/js/assets/demo/step4/zh-phrase.png)
+![Phrase explanation card](frontend/js/assets/demo/step4/en-phrase.png)
 
-每张解释卡片右下角以及右侧备注里的「建议追问」都可以直接唤起**私下问 AI**。你也可以在任意消息原文或译文上划选文字单独提问，系统会结合当前对话上下文和会议资料帮你参谋措辞或核对条款，提问记录对另一方完全不可见。
+Every annotation card and every **Suggested question** lets you launch a **Private follow-up (Ask AI)**. You can also highlight any text in an original or translated message to ask privately about wording or clause details using the live conversation and attached files—completely invisible to the other party.
 
-### 4. 备忘录整理、导出与同号续会
+### 4. AI Memo Summary, Export, and Multi-Round Continuity
 
-谈到尾声时，点击右下角备忘录的「AI 整理」，模型会依据本场聊天记录把**已确认跟进事项**和**仍待确认条件**分条列清，不会把尚未谈拢的条款写成定论。你可以继续手动增删、标黄重点，然后一键导出为 `.txt`、`.docx` 或 `.pdf` 文件（演示录屏：[中文视角整理与导出](frontend/js/assets/demo/step5/zh-memo.mp4) · [英文视角整理与导出](frontend/js/assets/demo/step5/en-memo.mp4)）。
+Near the end of a negotiation, click **AI summary** in the memo pane to organize **agreed follow-ups** and **items still to confirm** without turning open points into settled commitments. You can refine or highlight entries manually and export the memo as `.txt`, `.docx`, or `.pdf` (demo videos: [English export](frontend/js/assets/demo/step5/en-memo.mp4) · [Chinese export](frontend/js/assets/demo/step5/zh-memo.mp4)).
 
-如果登录了个人账号，结束后的会谈会自动归档到首页的「最近会谈」列表中，保留你本人当时的译文视角、批注、资料与备忘录供随时回放。同一客户隔天接着谈下一轮时，原参会人点击「继续会议」或输入原九位会议码，就能带着上一轮的历史记录和资料继续往下聊。
-
----
-
-## 核心技术实现
-
-项目代码尽量保持克制，没有堆砌重型框架或外部向量数据库，主要在下面四件事上下了功夫：
-
-### 1. 按接收方投影的双语会话模型 (`backend/session_service`)
-
-会谈房间里，每条消息在服务端只存一份原始发言（`CanonicalMessage`），而译文分段、资料引用和四维备注则按“接收者身份 + 接收者当前语言”独立生成视图（`TranslationView`）。
-
-这样做有两个直接好处：一是双方看到的旁注完全按各自的立场和母语生成，中途切换界面与阅读语言时，已生成的历史消息保持不动，后续新消息自动切到新语种；二是私下追问（`side_threads`）和个人备忘录（`memos`）在连接层就按参会人隔离，不会在广播时串漏给对方。归档层采用本地 SQLite（`meetings.sqlite3` 与 `accounts.sqlite3`），每次同号续会递增 `round_id`，确保新轮次的实时 WebSocket 会话与旧轮次的静态回放互不干扰。
-
-### 2. 受控工具调用与多轮自检回路 (`backend/translation_agent`)
-
-主翻译没有让大模型直接拼自由格式的字符串，而是把输出收敛为两个 Function Calling 工具：需要核对附件条款时调用 `search_meeting_docs`，最终提交译文时调用 `submit_translation`。
-
-- **按需装配上下文**：`context_builder.py` 将稳定的系统规则放在固定前缀中，每次请求动态取最近 12 轮双语对话，并根据当前句子检索内置的外贸知识库（`trade_knowledge.py`，整理了贸易术语、付款账期、打样排产、报关合规等 6 大类 70 余条常见风险与口径差异）和真实谈判语料样例（`语料/连续对话.csv`），只把相关的几条喂给模型。
-- **服务端确定性校验与定向返工**：模型交回结果后，`loop.py` 会依次做几道硬检查（最多允许 3 次带反馈的自动重修）：
-  - 原话明确提到“报价单 / 合同 / 之前约定的条款”但模型没查资料时，打回强制先调检索工具；
-  - 逐条核对 `doc_ref` 的 `doc_id`、`chunk_id` 与 `excerpt`，必须是本轮检索真实返回的原文子串，拦截模型凭印象编造出处；
-  - 检查译文正文是否混入了原话没说过的资料数字，或把整句话大段涂成黄色引用，确保正文干净；
-  - 检测备注与追问建议的语种占比，防止出现“英文界面混出大段中文备注”；
-  - 最后在分段拼接处自动补齐西文单词间距、清理模型偶发带出的多余换行。
-
-### 3. 轻量文档索引与四级锚点反查 (`backend/document_rag`)
-
-为了本地开箱即用，会议资料检索没有依赖外部向量库。上传的文本、表格、Word 和 PDF 会统一解析成带 Unicode 码点偏移量与行号索引的规范全文，按 900 字符窗口、120 字符重叠切块，通过英文词例、数字百分比与中文双字切分做倒排打分检索。
-
-大模型擅长挑出原文摘录，但算不准字符偏移量和行号。因此我们让模型只管返回摘录短句，由服务端 `viewer.py` 按四级策略反推锚点：**精确子串定位 → 忽略空白差异正则匹配 → 去停用词的稠密子句打分 → 切块首行兜底**，算出准确的起止行号与字符区间。前端拿到锚点后按文件原貌渲染：PDF 通过内置 `pdf.js` 跳页并点亮对应文本层；`.docx` 在单次 XML 解析中同时提取纯文本行号与带样式的段落、表格及内嵌图片，直接在原表格单元格内高亮；CSV 则完整保留列头与单元格内的原始换行。
-
-### 4. 零构建原生前端与双形态运行 (`frontend/` · `backend/` · `yipact-site/`)
-
-前端直接使用原生 HTML5、CSS Custom Properties 与 ES Modules 编写，不依赖前端打包工具链，支持浅色、深色与跟随系统主题切换，包含叙事导览页（`showcase.html`）和实时会谈工作台（`index.html`）。
-
-服务端同时维护了两套接口对齐的运行形态：日常开发与持久化自托管使用 Python + FastAPI（`backend/`）；线上公开演示另外提供了一套基于 Worker + D1 的边缘部署实现（`yipact-site/`），也可通过 `YIPACT_BACKEND_ORIGIN` 一键反代回独立的 FastAPI 源站。
+When signed in with an account, ended meetings are automatically archived under **Recent meetings**, preserving your personal translation view, annotations, files, and memo for replay. When the next round starts, original participants can click **Continue meeting** or re-enter the same 9-digit meeting code to pick up right where they left off.
 
 ---
 
-## 本地快速启动
+## Local Quick Start
 
-### 1. 环境与依赖
+### 1. Prerequisites & Dependencies
 
-需要 Python 3.11 及以上版本（推荐 Python 3.13 / 3.14）：
+Requires Python 3.11 or later (Python 3.13 / 3.14 recommended):
 
 ```powershell
 pip install "fastapi" "uvicorn[standard]" "httpx" "python-multipart" "python-docx" "pymupdf" "markdown-it-py"
 ```
 
-### 2. 配置模型接口
+### 2. Configure a Model Provider
 
-在仓库根目录新建 `config.local.toml`（已在 `.gitignore` 中忽略），填入任意兼容 OpenAI Chat Completions 协议且支持 Tool Calling 的模型服务（例如 DeepSeek）：
+Create `config.local.toml` in the repository root (ignored by `.gitignore`) with any OpenAI Chat Completions-compatible model that supports tool calling (for example, DeepSeek):
 
 ```toml
 [provider]
@@ -135,56 +101,52 @@ api_key = "sk-your-api-key"
 model = "deepseek-chat"
 ```
 
-如果不建这个文件也能启动，打开页面后在右上角「设置 → 模型配置」里填入个人 API 地址和密钥即可。若需在本地测试邮箱验证码注册与找回密码，可参考 [账号与邮件配置说明](docs/account-email.md) 在同一文件追加 `[smtp]` 配置。
+This file is optional—you can also start the app first and enter your API base URL, model name, and API key under **Settings → Translation model**. If you want to test email-code registration and password reset locally, you can also add an `[smtp]` section (`host`, `port`, `security`, `username`, `sender`, and `password` or `YIPACT_SMTP_PASSWORD`) to `config.local.toml`.
 
-### 3. 启动服务
+### 3. Start the Server
 
-本地运行完整后端请加上 `--local` 参数（不带参数默认会 307 跳转到线上预览站点）：
+Pass `--local` to run the full local backend (running without `--local` redirects to the hosted demo):
 
 ```powershell
 python run.py --local
 ```
 
-启动后用浏览器访问：
+Then open in your browser:
 
-- 产品导览页：`http://127.0.0.1:8765/`
-- 会谈工作台：`http://127.0.0.1:8765/app`（开两个浏览器窗口或一个无痕窗口即可模拟双人跨语言会谈）
-
-运行后端测试套件：
-
-```powershell
-python -m unittest discover -s tests -v
-```
+- Product showcase: `http://127.0.0.1:8765/`
+- Meeting workspace: `http://127.0.0.1:8765/app` (open two browser windows or two profiles to simulate a two-party bilingual meeting)
 
 ---
 
-## 目录速览
+## Project Structure
 
 ```text
 Yipact/
 ├── backend/
-│   ├── core/                # 配置加载、统一错误码与 Pydantic 协议模型
-│   ├── account_service/     # 邮箱验证码注册、登录会话与 SMTP 发信
-│   ├── control_service/     # 九位会议码分配、建房/入房/续会与 HTTP/WS 路由
-│   ├── session_service/     # 双人房间状态、按接收方投影视图、备忘录导出与 SQLite 归档
-│   ├── document_rag/        # 多格式文档解析、切块检索、Word 结构提取与四级引用锚点定位
-│   ├── translation_agent/   # 外贸知识库、双语语料加载、上下文装配、翻译自检回路与纪要整理
-│   └── feedback_service/    # 用户意见反馈持久化
+│   ├── core/                # Configuration, unified errors, and Pydantic schemas
+│   ├── account_service/     # Email verification, login sessions, and SMTP delivery
+│   ├── control_service/     # 9-digit meeting codes, room lifecycle, and HTTP/WS routes
+│   ├── session_service/     # Room state, per-recipient views, memo export, and SQLite archive
+│   ├── document_rag/        # Multi-format document parsing, chunk retrieval, and citation anchors
+│   ├── translation_agent/   # Trade knowledge base, corpus loader, translation loop, and summaries
+│   └── feedback_service/    # User feedback persistence
 ├── frontend/
-│   ├── showcase.html        # 产品叙事导览页（/）
-│   ├── index.html           # 双语会谈工作台入口（/app）
-│   ├── styles/              # 主题变量、三栏工作台、文档阅读器与备忘录样式
-│   └── js/                  # 原生 ES Modules 前端逻辑、10 语种词条与内置五步演示资源
-├── shared/                  # 前后端与边缘端共享的阅读语言指令配置
-├── yipact-site/             # 面向线上预览的边缘运行时版本（Worker + D1）
-├── 语料/                    # 外贸谈判连续对话与标注参考语料
-├── docs/                    # 架构契约、账号邮件配置与个人会议历史说明
-├── tests/                   # 翻译回路、文档回溯、会话流、账号与导出单元测试
-└── run.py                   # 启动入口（--local 运行本机完整服务）
+│   ├── showcase.html        # Product showcase page (/)
+│   ├── index.html           # Bilingual meeting workspace (/app)
+│   ├── styles/              # Themes, three-pane layout, document reader, and memo styles
+│   └── js/                  # Native ES Modules, 10 UI locales, and interactive walkthrough assets
+├── shared/                  # Shared reading-language instruction definitions
+├── 语料/                    # Required bilingual negotiation few-shot corpus (连续对话.csv)
+├── run.py                   # Local startup entry point (python run.py --local)
+├── LICENSE                  # PolyForm Noncommercial License 1.0.0
+├── README.md                # English README (default)
+└── README.zh-CN.md          # Simplified Chinese README
 ```
 
-更多细节可查阅仓库内的说明文档：[个人会议记录与续会说明](docs/meeting-history.md) · [账号与验证邮件配置](docs/account-email.md) · [后端基础架构](docs/backend_architecture.md)。
+---
 
-## 开源许可
+## License & Contact
 
-本项目基于 [MIT License](LICENSE) 开源。
+This project is licensed under the [PolyForm Noncommercial License 1.0.0](./LICENSE) (permitted for noncommercial use only).
+
+For commercial licensing, collaboration, or inquiries, please contact: [1650723167@qq.com](mailto:1650723167@qq.com)

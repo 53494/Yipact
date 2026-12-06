@@ -26,8 +26,23 @@ dist/
 
 # Local feedback, review material and generated artifacts
 /data/
-/docs/feedback-review-*/
-/docs/项目交接.md
 .playwright-cli/
 output/
 *.log
+
+# Non-essential directories and files (not required to start the project)
+/tests/
+/yipact-site/
+/legacy_relay/
+/docs/
+/AGENTS.md
+/项目交接.md
+/语料/*
+!/语料/连续对话.csv
+
+# IDE and local agent directories
+.vscode/
+.idea/
+.claude/
+.codex/
+.cursor/
