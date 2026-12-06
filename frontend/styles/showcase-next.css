@@ -230,8 +230,8 @@ button { color: inherit; }
   .hero-actions { gap: 5px; }
   .hero-actions .hero-cta { min-height: 48px; padding-inline: 25px; font-size: 15px; }
   .hero-subtitle { margin-top: 16px; font-size: 12px; line-height: 1.9; }
-  .hero-content .hero-scroll-cue { bottom: calc(15px + env(safe-area-inset-bottom)); font-size: 11px; }
-  .hero-subtitle br { display: none; }
+  .hero-content .hero-scroll-cue { bottom: calc(clamp(78px, 11dvh, 98px) + env(safe-area-inset-bottom)); font-size: 11px; }
+  .hero-subtitle br { display: initial; }
   .demo-section { padding-top: 130px; padding-bottom: 52px; background: linear-gradient(to bottom, #000 0, #0b0d0f 12px, var(--paper) 105px, var(--paper) 100%); }
   .section-intro { width: 100%; display: block; margin-bottom: 34px; text-align: left; }
   .section-intro h2 { max-width: 7em; }
