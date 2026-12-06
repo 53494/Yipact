@@ -356,6 +356,23 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.workspace-single-device-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-top: 14px;
+  padding: 12px 15px;
+  border: 1px solid color-mix(in srgb, var(--workspace-blue) 16%, var(--border-hairline));
+  border-radius: 13px;
+  color: var(--workspace-muted);
+  background: color-mix(in srgb, var(--workspace-blue) 5%, var(--bg-glass));
+}
+.workspace-single-device-tip-icon { display: grid; width: 19px; height: 19px; flex: 0 0 19px; place-items: center; margin-top: 1px; color: var(--workspace-blue); }
+.workspace-single-device-tip-icon svg { width: 17px; height: 17px; }
+.workspace-single-device-tip-copy { min-width: 0; }
+.workspace-single-device-tip-title { display: block; color: var(--workspace-ink); font-size: 12px; font-weight: 650; line-height: 1.45; }
+.workspace-single-device-tip-body { margin: 2px 0 0; color: var(--workspace-muted); font-size: 12px; line-height: 1.55; }
+
 /* ---------- Home Topbar ---------- */
 .home-view {
   background:
@@ -1452,6 +1469,7 @@ button.doc-name:hover, button.doc-name:focus-visible { text-decoration: underlin
   .workspace-feature-chip { padding: 5px 8px; font-size: 10px; }
   .workspace-start-section, .workspace-recent-section { margin-top: 24px; }
   .workspace-shell .home-actions-grid { grid-template-columns: 1fr; }
+  .workspace-single-device-tip { margin-top: 11px; padding: 11px 12px; }
   .workspace-start-section > .workspace-section-heading { align-items: flex-start; flex-direction: column; gap: 3px; }
   .workspace-shell .action-card { min-height: 158px; }
   .workspace-empty-state { min-height: 144px; padding: 20px 16px; }

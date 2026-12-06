@@ -98,6 +98,8 @@ export default {
   "home.join": "الانضمام إلى اجتماع",
   "home.createHint": "احصل على رمز لدعوة الطرف الآخر",
   "home.joinHint": "أدخل رمز الاجتماع الذي تلقيته",
+  "workspace.singleDevice.title": "اختبار حسابين على جهاز واحد",
+  "workspace.singleDevice.body": "افتح رابط الاجتماع في Chrome وEdge، أو في ملفي Chrome منفصلين، وسجّل حسابًا مختلفًا في كل منهما.",
   "home.wait": "بانتظار انضمام الطرف الآخر",
   "home.share": "أرسل هذا الرمز لبدء المحادثة.",
   "home.code": "رمز الاجتماع",

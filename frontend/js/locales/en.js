@@ -98,6 +98,8 @@ export default {
   "home.join": "Join meeting",
   "home.createHint": "Get a code to invite your partner",
   "home.joinHint": "Enter your partner’s meeting code",
+  "workspace.singleDevice.title": "Two-account testing on one device",
+  "workspace.singleDevice.body": "Open the meeting link in Chrome and Edge, or in two Chrome profiles, and register or sign in to a different account in each.",
   "home.wait": "Waiting for your partner",
   "home.share": "Share this code to start the conversation.",
   "home.code": "Meeting code",
