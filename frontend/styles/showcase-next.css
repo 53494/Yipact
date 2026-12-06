@@ -267,7 +267,8 @@ button { color: inherit; }
   .terms-ripple .explain-card h3 { margin-bottom: 5px; font-size: 17px; }
   .terms-ripple .explain-card p { margin: 0; font-size: 12px; line-height: 1.45; }
   .terms-ripple .explain-card:first-child p { white-space: nowrap; }
-  .terms-ripple .follow-question { font-size: 16px; }
+  .terms-ripple .follow-question { font-size: clamp(13px, 3.65vw, 15px); white-space: nowrap; }
+  .terms-ripple .follow-question .desktop-break { display: none; }
   .capability-section { height: 300vh; padding: 0; }
   .capability-sticky { top: var(--bar); height: calc(100vh - var(--bar)); display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 12px; align-content: center; align-items: stretch; overflow: hidden; }
   .capability-question .eyebrow { margin-bottom: 12px; }
